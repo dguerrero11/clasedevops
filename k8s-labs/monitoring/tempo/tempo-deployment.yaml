@@ -7,6 +7,8 @@ metadata:
     app: tempo
 spec:
   replicas: 1
+  strategy:
+    type: Recreate       # PVC RWO en NFS: un solo Tempo escribiendo el WAL
   selector:
     matchLabels:
       app: tempo

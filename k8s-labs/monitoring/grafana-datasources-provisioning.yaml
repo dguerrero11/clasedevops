@@ -67,16 +67,13 @@ data:
 # INSTRUCCIONES DE APLICACIÓN
 # ─────────────────────────────────────────────────────────────────────────────
 #
-# 1. Aplicar este ConfigMap:
+# 1. Aplicar este ConfigMap ANTES de grafana-deployment.yaml:
 #    kubectl apply -f grafana-datasources-provisioning.yaml
 #
-# 2. Parchear el Deployment de Grafana para montar el ConfigMap:
-#    kubectl patch deployment grafana -n monitoring --type=json -p='[
-#      {"op":"add","path":"/spec/template/spec/volumes/-","value":{"name":"datasources","configMap":{"name":"grafana-datasources"}}},
-#      {"op":"add","path":"/spec/template/spec/containers/0/volumeMounts/-","value":{"name":"datasources","mountPath":"/etc/grafana/provisioning/datasources"}}
-#    ]'
+# 2. grafana-deployment.yaml ya monta este ConfigMap en
+#    /etc/grafana/provisioning/datasources (no hace falta kubectl patch).
 #
-# 3. Reiniciar Grafana:
+# 3. Solo si Grafana ya estaba corriendo, reiniciarlo para que lo lea:
 #    kubectl rollout restart deployment/grafana -n monitoring
 #    kubectl rollout status deployment/grafana -n monitoring
 #

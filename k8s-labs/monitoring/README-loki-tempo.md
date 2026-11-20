@@ -19,7 +19,7 @@ Loki :3100 ───────────────────────
 Node Exporter + kube-state-metrics           │  Grafana :30300
   │ scrape cada 15s                          ├─ Prometheus datasource
   ▼                                           ├─ Loki datasource
-Prometheus :30090 ─────────────────────────  ├─ Tempo datasource
+Prometheus :30900 ─────────────────────────  ├─ Tempo datasource
                                               │    (correlaciones entre las 3)
 App instrumentada con OTLP/Jaeger            │
   │ push traces                              │
@@ -29,21 +29,19 @@ Tempo :3200 ──────────────────────�
 
 ---
 
-## Prerequisito — etiquetar el namespace
+## Prerequisito — namespace con PodSecurity privileged
 
 Promtail accede a archivos del host (`/var/log`). Kubernetes 1.25+ bloquea
-esto sin el label de PodSecurity:
+esto sin el label de PodSecurity. `namespace.yaml` ya trae las etiquetas:
 
 ```bash
-kubectl label namespace monitoring \
-  pod-security.kubernetes.io/enforce=privileged \
-  pod-security.kubernetes.io/warn=privileged \
-  pod-security.kubernetes.io/audit=privileged \
-  --overwrite
+kubectl apply -f namespace.yaml
 
 # Verificar
 kubectl get namespace monitoring --show-labels | grep pod-security
 ```
+
+Orden completo de la clase 3: [`../guia-instructor-clase3.md`](../guia-instructor-clase3.md).
 
 ---
 
@@ -122,38 +120,26 @@ kubectl logs -n monitoring deployment/tempo --tail=5
 
 ---
 
-## Paso 4 — Actualizar Grafana (datasources automáticos)
+## Paso 4 — Grafana con los 3 datasources
+
+`grafana-deployment.yaml` ya monta el ConfigMap `grafana-datasources` en
+`/etc/grafana/provisioning/datasources` (ya no hace falta `kubectl patch`).
 
 ```bash
-# 1. Aplicar el ConfigMap de datasources
+# 1. Aplicar (o re-aplicar) el ConfigMap de datasources
 kubectl apply -f grafana-datasources-provisioning.yaml
 
-# 2. Agregar el volumen y el volumeMount al Deployment de Grafana
-kubectl patch deployment grafana -n monitoring --type=json -p='[
-  {
-    "op": "add",
-    "path": "/spec/template/spec/volumes/-",
-    "value": {
-      "name": "datasources",
-      "configMap": {"name": "grafana-datasources"}
-    }
-  },
-  {
-    "op": "add",
-    "path": "/spec/template/spec/containers/0/volumeMounts/-",
-    "value": {
-      "name": "datasources",
-      "mountPath": "/etc/grafana/provisioning/datasources"
-    }
-  }
-]'
+# 2a. Si Grafana TODAVÍA no está instalado: instalarlo ahora
+kubectl apply -f grafana-pvc.yaml
+kubectl apply -f grafana-deployment.yaml
+kubectl apply -f grafana-service.yaml
 
-# 3. Reiniciar Grafana
+# 2b. Si Grafana YA estaba corriendo: reiniciarlo para que lea el ConfigMap
 kubectl rollout restart deployment/grafana -n monitoring
 kubectl rollout status deployment/grafana -n monitoring
 
-# 4. Verificar
-echo "Abrir: http://192.168.109.142:30300 → Connections → Data sources"
+# 3. Verificar
+echo "Abrir: http://<IP-NODO>:30300 → Connections → Data sources"
 echo "Deben aparecer: Prometheus, Loki, Tempo"
 ```
 

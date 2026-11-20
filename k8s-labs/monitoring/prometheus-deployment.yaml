@@ -14,6 +14,7 @@ rules:
     resources:
       - nodes
       - nodes/proxy
+      - nodes/metrics      # job kubernetes-nodes: el kubelet exige este permiso (si falta: 403)
       - services
       - endpoints
       - pods
@@ -49,6 +50,8 @@ metadata:
     app: prometheus
 spec:
   replicas: 1
+  strategy:
+    type: Recreate       # PVC RWO en NFS: nunca dos Prometheus escribiendo el mismo TSDB
   selector:
     matchLabels:
       app: prometheus
@@ -70,6 +73,7 @@ spec:
             - --storage.tsdb.path=/prometheus
             - --storage.tsdb.retention.time=7d
             - --web.enable-lifecycle
+            - --web.enable-remote-write-receiver   # Tempo (metrics_generator) envía métricas aquí
           ports:
             - name: http
               containerPort: 9090

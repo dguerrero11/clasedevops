@@ -1,6 +1,6 @@
-# IMPORTANTE: Actualizar las IPs de los nodos antes de aplicar
-# Ejecutar: kubectl get nodes -o wide
-# Reemplazar 192.168.109.140/141/142 con las IPs reales del lab
+# Configuración de Prometheus (prometheus.yml)
+# node-exporter se descubre solo (kubernetes_sd role: node): no hay IPs que editar.
+# Si se agrega un nodo al cluster, aparece como target automáticamente.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -19,13 +19,19 @@ data:
         static_configs:
           - targets: ['localhost:9090']
 
-      # Node Exporter — actualizar IPs con: kubectl get nodes -o wide
+      # Node Exporter — un target por nodo, descubierto desde la API.
+      # El kubelet anuncia <IP-nodo>:10250; lo cambiamos al :9100 de node-exporter
+      # (hostNetwork: true en el DaemonSet → escucha en la IP del nodo).
       - job_name: 'node-exporter'
-        static_configs:
-          - targets:
-              - '192.168.109.140:9100'   # master
-              - '192.168.109.141:9100'   # worker-1
-              - '192.168.109.142:9100'   # worker-2
+        kubernetes_sd_configs:
+          - role: node
+        relabel_configs:
+          - source_labels: [__address__]
+            regex: '(.+):10250'
+            replacement: '${1}:9100'
+            target_label: __address__
+          - source_labels: [__meta_kubernetes_node_name]
+            target_label: node
 
       - job_name: 'kube-state-metrics'
         static_configs:

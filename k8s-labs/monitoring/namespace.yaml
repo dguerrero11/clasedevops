@@ -1,0 +1,17 @@
+# Namespace del stack de observabilidad — APLICAR PRIMERO
+#
+# Las etiquetas de PodSecurity en "privileged" son necesarias porque:
+#   - node-exporter usa hostNetwork, hostPID y hostPath (/proc, /sys, /)
+#   - promtail monta /var/log del nodo con hostPath
+# Sin ellas, en Kubernetes 1.25+ esos Pods pueden quedar rechazados o en Pending.
+#
+#   kubectl apply -f namespace.yaml
+#   kubectl get namespace monitoring --show-labels
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/warn: privileged
+    pod-security.kubernetes.io/audit: privileged

@@ -1,4 +1,5 @@
-# IMPORTANTE: etiquetar el namespace antes de aplicar:
+# Requiere el namespace con PodSecurity "privileged" (monta /var/log del nodo).
+# Ya viene en ../namespace.yaml. Si el namespace se creó a mano:
 # kubectl label namespace monitoring \
 #   pod-security.kubernetes.io/enforce=privileged \
 #   pod-security.kubernetes.io/warn=privileged \

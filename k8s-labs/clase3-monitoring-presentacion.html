@@ -3,13 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Clase 3 — Observabilidad: Prometheus · Loki · Tempo</title>
+<title>Clase 3 — Observabilidad: instalación en orden</title>
 <style>
   :root {
     --bg: #0d1117; --surface: #161b22; --border: #30363d;
     --text: #e6edf3; --muted: #8b949e;
     --orange: #e3692e; --blue: #1f6feb; --green: #238636;
     --purple: #a371f7; --yellow: #d29922; --red: #da3633; --cyan: #39c5cf;
+    --ds: #3fb950; --dep: #58a6ff;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { background: var(--bg); color: var(--text);
@@ -17,8 +18,8 @@
 
   .deck { width: 100vw; height: 100vh; position: relative; }
   .slide { position: absolute; inset: 0; display: none; flex-direction: column;
-    justify-content: center; align-items: center; padding: 44px 64px;
-    opacity: 0; transition: opacity .3s ease; }
+    justify-content: center; align-items: center; padding: 44px 64px 80px;
+    opacity: 0; transition: opacity .3s ease; overflow-y: auto; }
   .slide.active { display: flex; opacity: 1; }
 
   .progress { position: fixed; top: 0; left: 0; height: 3px;
@@ -32,7 +33,7 @@
   .nav button { background: var(--surface); border: 1px solid var(--border);
     color: var(--text); border-radius: 6px; padding: 4px 14px; cursor: pointer;
     font-size: 13px; transition: background .2s; }
-  .nav button:hover { background: var(--orange); border-color: var(--orange); }
+  .nav button:hover, .nav button:focus-visible { background: var(--orange); border-color: var(--orange); outline: none; }
 
   /* ── Cover ── */
   .cover { background: radial-gradient(ellipse at 55% 40%, #2a1200 0%, var(--bg) 68%); }
@@ -41,12 +42,12 @@
   .cover h1 { font-size: clamp(30px,5vw,56px); font-weight: 800; line-height: 1.1;
     text-align: center; margin-bottom: 18px; }
   .cover h1 em { color: var(--orange); font-style: normal; }
-  .cover p { color: var(--muted); font-size: 17px; text-align: center; max-width: 620px; }
+  .cover p { color: var(--muted); font-size: 17px; text-align: center; max-width: 660px; }
   .tags { display: flex; gap: 8px; margin-top: 28px; flex-wrap: wrap; justify-content: center; }
   .tag { padding: 4px 13px; border-radius: 999px; font-size: 12px; font-weight: 600;
     background: rgba(227,105,46,.15); border: 1px solid rgba(227,105,46,.4); color: var(--orange); }
-  .tag.b { background: rgba(31,111,235,.15); border-color: rgba(31,111,235,.4); color: var(--blue); }
-  .tag.g { background: rgba(35,134,54,.15); border-color: rgba(35,134,54,.4); color: var(--green); }
+  .tag.b { background: rgba(31,111,235,.15); border-color: rgba(31,111,235,.4); color: var(--dep); }
+  .tag.g { background: rgba(35,134,54,.15); border-color: rgba(35,134,54,.4); color: var(--ds); }
   .tag.p { background: rgba(163,113,247,.15); border-color: rgba(163,113,247,.4); color: var(--purple); }
 
   /* ── Section ── */
@@ -54,27 +55,33 @@
     background: linear-gradient(135deg, #1a0d00 0%, var(--bg) 100%); }
   .section .num { font-size: 88px; font-weight: 900; line-height: 1;
     background: linear-gradient(135deg,var(--orange),var(--purple));
-    -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
   .section h2 { font-size: clamp(26px,4vw,46px); font-weight: 800; margin: 8px 0; }
   .section p { color: var(--muted); font-size: 17px; }
 
   /* ── Content ── */
   .content { align-items: flex-start; }
   .hdr { font-size: clamp(20px,2.6vw,32px); font-weight: 700; width: 100%;
-    border-bottom: 2px solid var(--border); padding-bottom: 14px; margin-bottom: 24px; }
+    border-bottom: 2px solid var(--border); padding-bottom: 14px; margin-bottom: 22px;
+    display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
   .hdr em { color: var(--orange); font-style: normal; }
-  .hdr em.b { color: var(--blue); }
+  .hdr em.b { color: var(--dep); }
   .hdr em.p { color: var(--purple); }
+  .hdr em.g { color: var(--ds); }
+  .step-tag { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
 
   /* ── Demo ── */
   .demo { background: radial-gradient(ellipse at 25% 75%, #0b2010 0%, var(--bg) 68%); }
   .demo-badge { font-size: 12px; letter-spacing: .14em; text-transform: uppercase;
-    color: var(--green); font-weight: 700; margin-bottom: 12px; }
+    color: var(--ds); font-weight: 700; margin-bottom: 12px; }
   .demo-title { font-size: clamp(24px,3.5vw,44px); font-weight: 800; margin-bottom: 20px; text-align: center; }
 
   /* ── Grid ── */
   .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; width: 100%; }
   .g3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; width: 100%; }
+  .g2 > *, .g3 > * { min-width: 0; }
+  .col { display: flex; flex-direction: column; gap: 12px; }
 
   /* ── Card ── */
   .card { background: var(--surface); border: 1px solid var(--border);
@@ -82,10 +89,11 @@
   .card h3 { font-size: 14px; font-weight: 700; margin-bottom: 8px;
     display: flex; align-items: center; gap: 7px; }
   .card p, .card li { font-size: 13px; color: var(--muted); line-height: 1.7; }
+  .card li strong, .card p strong { color: var(--text); }
   .card ul { padding-left: 16px; }
   .card.o { border-top: 3px solid var(--orange); }
-  .card.b { border-top: 3px solid var(--blue); }
-  .card.g { border-top: 3px solid var(--green); }
+  .card.b { border-top: 3px solid var(--dep); }
+  .card.g { border-top: 3px solid var(--ds); }
   .card.p { border-top: 3px solid var(--purple); }
   .card.c { border-top: 3px solid var(--cyan); }
 
@@ -93,17 +101,17 @@
   pre { background: #010409; border: 1px solid var(--border); border-radius: 9px;
     padding: 16px 20px; font-family: 'Cascadia Code','Fira Code',Consolas,monospace;
     font-size: 12.5px; line-height: 1.75; overflow-x: auto; width: 100%; color: #e6edf3; }
+  code { font-family: 'Cascadia Code','Fira Code',Consolas,monospace; }
   .cm { color: var(--muted); font-style: italic; }
-  .hi { color: var(--green); font-weight: 600; }
+  .hi { color: var(--ds); font-weight: 600; }
   .ho { color: var(--orange); font-weight: 600; }
-  .hp { color: var(--purple); }
-  .hb { color: var(--blue); font-weight: 600; }
 
   /* ── Promql block ── */
   .pql { background: #010409; border: 1px solid rgba(227,105,46,.35);
     border-radius: 8px; padding: 10px 16px; width: 100%; margin: 5px 0;
     font-family: 'Cascadia Code','Fira Code',monospace; font-size: 12.5px; color: var(--orange); }
-  .pql small { display: block; color: var(--muted); font-size: 11px; margin-bottom: 3px; font-style: italic; }
+  .pql.l { border-color: rgba(31,111,235,.4); color: var(--dep); }
+  .pql small { display: block; color: var(--muted); font-size: 11px; margin-bottom: 3px; font-style: italic; font-family: 'Segoe UI', system-ui, sans-serif; }
 
   /* ── Callout ── */
   .note { width: 100%; border-radius: 9px; padding: 12px 16px; font-size: 13px; line-height: 1.6; }
@@ -112,9 +120,10 @@
   .note.g { background: rgba(35,134,54,.1); border-left: 4px solid var(--green); }
   .note.w { background: rgba(210,153,34,.1); border-left: 4px solid var(--yellow); }
   .note.r { background: rgba(218,54,51,.1); border-left: 4px solid var(--red); }
+  .note.p { background: rgba(163,113,247,.1); border-left: 4px solid var(--purple); }
   .note strong { font-weight: 700; }
 
-  /* ── Pill ── */
+  /* ── Pill (targets) ── */
   .pill { display: flex; align-items: center; gap: 8px;
     background: var(--surface); border: 1px solid var(--border);
     border-radius: 7px; padding: 8px 12px; font-size: 12.5px; }
@@ -126,7 +135,7 @@
   /* ── Steps ── */
   .steps { list-style: none; width: 100%; }
   .steps li { display: flex; align-items: flex-start; gap: 14px;
-    padding: 11px 0; border-bottom: 1px solid var(--border); font-size: 14px; line-height: 1.5; }
+    padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 14px; line-height: 1.5; }
   .steps li:last-child { border: none; }
   .sn { min-width: 28px; height: 28px; border-radius: 50%; background: var(--orange);
     display: flex; align-items: center; justify-content: center;
@@ -134,6 +143,47 @@
   .sn.b { background: var(--blue); }
   .sn.g { background: var(--green); }
   .sn.p { background: var(--purple); }
+  .sub { color: var(--muted); font-size: 13px; }
+
+  /* ── Mapa del stack ── */
+  .legend { display: flex; gap: 20px; font-size: 13px; color: var(--muted); margin-bottom: 14px; flex-wrap: wrap; }
+  .legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .sw { width: 12px; height: 12px; border-radius: 3px; }
+  .sw.ds { background: var(--ds); } .sw.dep { background: var(--dep); }
+  .flow { display: grid; grid-template-columns: 1.25fr 36px 1fr 36px 0.9fr; gap: 12px 0;
+    width: 100%; align-items: center; }
+  .flow .colh { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+  .wk { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--border);
+    border-radius: 8px; padding: 10px 14px; }
+  .wk.ds { border-left-color: var(--ds); } .wk.dep { border-left-color: var(--dep); }
+  .wk .n { font-weight: 700; font-size: 14px; }
+  .wk .m { font-family: monospace; font-size: 12px; color: var(--muted); }
+  .stackv { display: flex; flex-direction: column; gap: 8px; }
+  .arr { text-align: center; color: var(--muted); font-size: 20px; }
+  .graf { background: var(--surface); border: 2px solid var(--dep); border-radius: 12px; padding: 18px;
+    align-self: stretch; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
+  .graf .n { font-size: 22px; font-weight: 800; }
+  .graf .m { font-family: monospace; font-size: 12px; color: var(--muted); }
+
+  /* ── Tabla ── */
+  .tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  .tbl th { text-align: left; font-size: 11px; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--muted); padding: 8px 10px; border-bottom: 2px solid var(--border); }
+  .tbl td { padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  .tbl td:first-child { white-space: nowrap; }
+  .tbl code { font-size: 12px; color: var(--orange); }
+  .k-ds { color: var(--ds); font-weight: 600; }
+  .k-dep { color: var(--dep); font-weight: 600; }
+  .k-ns { color: var(--purple); font-weight: 600; }
+  .stepnum { display: inline-flex; width: 24px; height: 24px; border-radius: 50%; background: var(--orange);
+    color: #fff; font-size: 12px; font-weight: 700; align-items: center; justify-content: center; }
+
+  /* ── Reglas ── */
+  .rule { background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--orange);
+    border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+  .rule .rn { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--orange); font-weight: 700; }
+  .rule .rt { font-size: 19px; font-weight: 700; line-height: 1.3; }
+  .rule .rd { font-size: 13.5px; color: var(--muted); line-height: 1.65; }
 
   /* ── Close ── */
   .close { text-align: center;
@@ -142,6 +192,15 @@
   .close h2 { font-size: 34px; font-weight: 800; margin-bottom: 10px; }
   .kbd { display: inline-block; background: var(--surface); border: 1px solid var(--border);
     border-radius: 4px; padding: 1px 6px; font-size: 11px; font-family: monospace; }
+
+  @media (max-width: 900px) {
+    .slide { padding: 32px 18px 80px; justify-content: flex-start; }
+    .g2, .g3 { grid-template-columns: 1fr; }
+    .flow { grid-template-columns: 1fr; }
+    .flow .arr, .flow .colh.mid { display: none; }
+    .graf { grid-row: auto !important; grid-column: auto !important; }
+  }
+  @media (prefers-reduced-motion: reduce) { .slide, .progress { transition: none; } }
 </style>
 </head>
 <body>
@@ -151,402 +210,523 @@
 <!-- ═══ 1 — COVER ═══════════════════════════════════════════════════════════ -->
 <div class="slide cover active">
   <div class="eyebrow">Bootcamp Kubernetes · Clase 3 de 5</div>
-  <h1>Observabilidad completa:<br><em>Prometheus · Loki · Tempo</em></h1>
-  <p>Métricas, logs y trazas en un solo lugar. Ver cualquier problema en segundos.</p>
+  <h1>Observabilidad completa,<br><em>instalada en el orden correcto</em></h1>
+  <p>Métricas, logs y trazas en el namespace <code>monitoring</code>: de node-exporter a Grafana, paso a paso y entendiendo por qué va cada pieza donde va.</p>
   <div class="tags">
+    <span class="tag g">node-exporter</span>
+    <span class="tag b">kube-state-metrics</span>
     <span class="tag">Prometheus</span>
-    <span class="tag p">Grafana</span>
-    <span class="tag g">Node Exporter</span>
     <span class="tag b">Loki</span>
-    <span class="tag">Promtail</span>
+    <span class="tag g">Promtail</span>
     <span class="tag p">Tempo</span>
+    <span class="tag p">Grafana</span>
   </div>
 </div>
 
 <!-- ═══ 2 — LAS 3 SEÑALES ══════════════════════════════════════════════════ -->
 <div class="slide content">
-  <div class="hdr">Las <em>3 señales</em> de observabilidad</div>
+  <div class="hdr"><span>Las <em>3 señales</em> de observabilidad</span></div>
   <div class="g3">
     <div class="card o">
       <h3>📊 Métricas</h3>
       <p><strong>¿Qué tan cargado está?</strong><br>CPU, RAM, disco, pods Running. Números a lo largo del tiempo.<br><br>
-      <strong>Herramienta:</strong> Prometheus + Grafana<br>
-      Ya está corriendo en :30090 / :30300</p>
+      <strong>Recolectan:</strong> node-exporter, kube-state-metrics<br>
+      <strong>Guarda:</strong> Prometheus</p>
     </div>
     <div class="card b">
       <h3>📄 Logs</h3>
       <p><strong>¿Qué pasó exactamente?</strong><br>Cada línea que escribe tu app o Kubernetes. El mensaje de error real.<br><br>
-      <strong>Herramienta:</strong> Loki + Promtail<br>
-      Lo agregamos hoy</p>
+      <strong>Recolecta:</strong> Promtail<br>
+      <strong>Guarda:</strong> Loki</p>
     </div>
     <div class="card p">
       <h3>🔗 Trazas</h3>
       <p><strong>¿Dónde tardó?</strong><br>El camino de una request a través de servicios, con tiempos por tramo.<br><br>
-      <strong>Herramienta:</strong> Tempo<br>
-      Lo agregamos hoy</p>
+      <strong>Envían:</strong> apps y Tekton (OTLP)<br>
+      <strong>Guarda:</strong> Tempo</p>
     </div>
   </div>
   <div class="note o" style="margin-top:14px">
-    <strong>La magia:</strong> las 3 están correlacionadas en Grafana. Un clic en una métrica → logs de ese momento → traza de ese request.
+    <strong>Grafana no guarda nada:</strong> consulta a Prometheus, Loki y Tempo, y enlaza las tres señales. Un clic en una métrica → logs de ese momento → traza de ese request.
   </div>
 </div>
 
-<!-- ═══ 3 — SECCIÓN PROMETHEUS ════════════════════════════════════════════ -->
-<div class="slide section">
-  <div class="num">01</div>
-  <h2>Prometheus + Grafana</h2>
-  <p>Ya está desplegado — lo exploramos y verificamos</p>
+<!-- ═══ 3 — MAPA DEL STACK ═════════════════════════════════════════════════ -->
+<div class="slide content">
+  <div class="hdr"><span>El stack completo: <em>quién recolecta, quién guarda, quién muestra</em></span></div>
+  <div class="legend">
+    <span><i class="sw ds"></i>DaemonSet · 1 Pod por nodo (clase 2)</span>
+    <span><i class="sw dep"></i>Deployment</span>
+  </div>
+  <div class="flow">
+    <div class="colh">Recolectan</div><div class="colh mid"></div><div class="colh">Guardan</div><div class="colh mid"></div><div class="colh">Muestra</div>
+
+    <div class="stackv">
+      <div class="wk ds"><div class="n">node-exporter</div><div class="m">:9100 · hardware del nodo</div></div>
+      <div class="wk dep"><div class="n">kube-state-metrics</div><div class="m">:8080 · estado de objetos K8s</div></div>
+    </div>
+    <div class="arr">→</div>
+    <div class="wk dep"><div class="n">Prometheus</div><div class="m">NodePort 30900 · PVC nfs-csi 5Gi</div></div>
+    <div class="arr" style="grid-row:2 / span 3;grid-column:4">→</div>
+    <div class="graf" style="grid-row:2 / span 3;grid-column:5">
+      <div class="n">Grafana</div>
+      <div class="m">NodePort 30300</div>
+      <div class="m">PVC nfs-csi 1Gi</div>
+      <div class="m" style="margin-top:6px">datasources:<br>Prometheus · Loki · Tempo</div>
+    </div>
+
+    <div class="wk ds" style="grid-column:1">
+      <div class="n">promtail</div><div class="m">lee /var/log/pods de cada nodo</div></div>
+    <div class="arr" style="grid-column:2">→</div>
+    <div class="wk dep" style="grid-column:3"><div class="n">Loki</div><div class="m">:3100 · PVC nfs-csi 5Gi</div></div>
+
+    <div class="wk" style="grid-column:1"><div class="n">apps · Tekton</div><div class="m">envían trazas OTLP / Jaeger / Zipkin</div></div>
+    <div class="arr" style="grid-column:2">→</div>
+    <div class="wk dep" style="grid-column:3"><div class="n">Tempo</div><div class="m">:3200 · :4317 · PVC nfs-csi 5Gi</div></div>
+  </div>
+  <div class="note b" style="margin-top:16px">
+    <strong>Conexión con la clase 2:</strong> node-exporter y promtail son DaemonSets porque su trabajo vive en <em>cada</em> nodo (/proc, /var/log). Prometheus, Loki, Tempo y Grafana guardan datos en PVC dinámicos de <code>nfs-csi</code>.
+  </div>
 </div>
 
-<!-- ═══ 4 — DEMO 1: PROMETHEUS TARGETS ═══════════════════════════════════ -->
+<!-- ═══ 4 — ORDEN DE INSTALACIÓN ═══════════════════════════════════════════ -->
+<div class="slide content">
+  <div class="hdr"><span>Orden de instalación: <em>9 pasos</em></span><span class="step-tag">k8s-labs/monitoring/</span></div>
+  <table class="tbl">
+    <tr><th>Paso</th><th>Componente</th><th>Archivos</th><th>Tipo</th></tr>
+    <tr><td><span class="stepnum">0</span></td><td>Namespace</td><td><code>namespace.yaml</code></td><td class="k-ns">PodSecurity privileged</td></tr>
+    <tr><td><span class="stepnum">1</span></td><td>node-exporter</td><td><code>node-exporter-daemonset.yaml</code></td><td class="k-ds">DaemonSet</td></tr>
+    <tr><td><span class="stepnum">2</span></td><td>kube-state-metrics</td><td><code>kube-state-metrics-rbac · -deployment · -service</code></td><td class="k-dep">Deployment</td></tr>
+    <tr><td><span class="stepnum">3</span></td><td>Prometheus</td><td><code>prometheus-pvc · -configmap · -deployment · -service</code></td><td class="k-dep">Deployment</td></tr>
+    <tr><td><span class="stepnum">4</span></td><td>Loki</td><td><code>loki/ configmap · pvc · deployment · service</code></td><td class="k-dep">Deployment</td></tr>
+    <tr><td><span class="stepnum">5</span></td><td>Promtail</td><td><code>promtail/ rbac · configmap · daemonset</code></td><td class="k-ds">DaemonSet</td></tr>
+    <tr><td><span class="stepnum">6</span></td><td>Tempo</td><td><code>tempo/ configmap · pvc · deployment · service</code></td><td class="k-dep">Deployment</td></tr>
+    <tr><td><span class="stepnum">7</span></td><td>Grafana</td><td><code>grafana-datasources-provisioning · grafana-pvc · -deployment · -service</code></td><td class="k-dep">Deployment</td></tr>
+    <tr><td><span class="stepnum">8</span></td><td>Verificar</td><td>Targets · Data sources · Explore</td><td>—</td></tr>
+  </table>
+</div>
+
+<!-- ═══ 5 — POR QUÉ ESTE ORDEN ═════════════════════════════════════════════ -->
+<div class="slide content">
+  <div class="hdr"><span>¿Por qué <em>este orden</em>?</span></div>
+  <div class="g3">
+    <div class="rule">
+      <div class="rn">Regla 1</div>
+      <div class="rt">Primero lo que se consume</div>
+      <div class="rd">ConfigMaps, PVC y RBAC antes del Deployment que los usa. Si falta uno, el Pod se queda en <code>ContainerCreating</code> o <code>Pending</code>.</div>
+    </div>
+    <div class="rule">
+      <div class="rn">Regla 2</div>
+      <div class="rt">Primero quien produce datos</div>
+      <div class="rd">Exportadores antes de Prometheus: al abrir <em>Status → Targets</em> ya aparecen en UP. Loki antes que Promtail: el agente tiene a dónde enviar.</div>
+    </div>
+    <div class="rule">
+      <div class="rn">Regla 3</div>
+      <div class="rt">Grafana al final</div>
+      <div class="rd">No guarda datos: consulta a Prometheus, Loki y Tempo. Instalado al final, sus tres datasources pasan el <em>Test</em> desde el primer arranque.</div>
+    </div>
+  </div>
+  <div class="note w" style="margin-top:16px">
+    <strong>Antes de todo:</strong> el namespace va con PodSecurity <code>privileged</code>. node-exporter usa hostNetwork, hostPID y hostPath; promtail monta <code>/var/log</code>. Sin esa etiqueta, Kubernetes 1.25+ rechaza esos Pods.
+  </div>
+</div>
+
+<!-- ═══ 6 — SECCIÓN MÉTRICAS ═══════════════════════════════════════════════ -->
+<div class="slide section">
+  <div class="num">01</div>
+  <h2>Métricas</h2>
+  <p>Pasos 0 a 3 · namespace, node-exporter, kube-state-metrics y Prometheus</p>
+</div>
+
+<!-- ═══ 7 — PASO 0-1 ═══════════════════════════════════════════════════════ -->
+<div class="slide content">
+  <div class="hdr"><span>Namespace + <em class="g">node-exporter</em></span><span class="step-tag">Pasos 0 y 1</span></div>
+  <div class="g2">
+    <pre><span class="cm"># En master01</span>
+cd /root/kubernetes/k8s-labs/monitoring
+
+<span class="cm"># Paso 0 — namespace con PodSecurity privileged</span>
+kubectl apply -f namespace.yaml
+kubectl get ns monitoring --show-labels | grep pod-security
+
+<span class="cm"># Paso 1 — un node-exporter por nodo</span>
+kubectl apply -f node-exporter-daemonset.yaml
+kubectl get ds node-exporter -n monitoring
+<span class="cm"># DESIRED = CURRENT = número de nodos</span>
+kubectl get pods -n monitoring -l app=node-exporter -o wide
+
+<span class="cm"># Métricas directo en el nodo (hostNetwork)</span>
+curl -s http://192.168.109.142:9100/metrics | grep ^node_load1</pre>
+    <div class="col">
+      <div class="card g">
+        <h3>🖥️ node-exporter</h3>
+        <ul>
+          <li><strong>DaemonSet</strong> · prom/node-exporter:v1.7.0</li>
+          <li><strong>hostNetwork + hostPID</strong>: escucha en <code>IP-del-nodo:9100</code></li>
+          <li>Lee <code>/proc</code>, <code>/sys</code> y <code>/</code> del host en solo lectura</li>
+          <li>Toleration <code>control-plane</code>: también corre en master01</li>
+          <li>Mide CPU, memoria, disco, red y load average</li>
+        </ul>
+      </div>
+      <div class="note g"><strong>Pregunta para la clase:</strong> si agregamos worker04, ¿qué hay que hacer para monitorearlo? <em>Nada:</em> el DaemonSet crea el Pod y Prometheus lo descubre solo.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ 8 — PASO 2 KSM ═════════════════════════════════════════════════════ -->
+<div class="slide content">
+  <div class="hdr"><span><em class="b">kube-state-metrics</em>: el estado de los objetos</span><span class="step-tag">Paso 2</span></div>
+  <div class="g2">
+    <pre>kubectl apply -f kube-state-metrics-rbac.yaml
+kubectl apply -f kube-state-metrics-deployment.yaml
+kubectl apply -f kube-state-metrics-service.yaml
+
+kubectl get pods -n monitoring -l app=kube-state-metrics
+
+<span class="cm"># Probar el endpoint desde dentro del cluster</span>
+kubectl run ksm-test --rm -it --restart=Never \
+  -n monitoring --image=curlimages/curl -- \
+  curl -s kube-state-metrics:8080/metrics \
+  | grep -m3 kube_deployment_status_replicas</pre>
+    <div class="col">
+      <table class="tbl">
+        <tr><th></th><th>node-exporter</th><th>kube-state-metrics</th></tr>
+        <tr><td>Responde</td><td>¿cuánta CPU usa el nodo?</td><td>¿cuántas réplicas están disponibles?</td></tr>
+        <tr><td>Lee</td><td><code>/proc</code>, <code>/sys</code></td><td>la API de Kubernetes</td></tr>
+        <tr><td>Métricas</td><td><code>node_*</code></td><td><code>kube_*</code></td></tr>
+        <tr><td>Tipo</td><td class="k-ds">DaemonSet</td><td class="k-dep">Deployment · 1 réplica</td></tr>
+      </table>
+      <div class="note b"><strong>RBAC:</strong> ServiceAccount + ClusterRole con <code>list</code>/<code>watch</code> sobre pods, nodes, deployments, PVC… Solo lectura: nunca modifica nada.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ 9 — PASO 3 PROMETHEUS ══════════════════════════════════════════════ -->
+<div class="slide content">
+  <div class="hdr"><span>Desplegar <em>Prometheus</em></span><span class="step-tag">Paso 3</span></div>
+  <div class="g2">
+    <pre><span class="cm"># Disco y configuración antes del Pod</span>
+kubectl apply -f prometheus-pvc.yaml
+kubectl get pvc prometheus-pvc -n monitoring   <span class="cm"># Bound</span>
+kubectl apply -f prometheus-configmap.yaml
+
+<span class="cm"># SA + ClusterRole + Binding + Deployment</span>
+kubectl apply -f prometheus-deployment.yaml
+kubectl apply -f prometheus-service.yaml
+kubectl rollout status deployment/prometheus -n monitoring
+
+<span class="cm"># UI</span>
+<span class="ho">http://192.168.109.142:30900</span>  → Status → Targets</pre>
+    <div class="col">
+      <div class="card o">
+        <h3>⚙️ Lo que cambió en los archivos</h3>
+        <ul>
+          <li><strong>Sin IPs fijas:</strong> node-exporter se descubre con <code>kubernetes_sd_configs</code> (<code>role: node</code>), cambiando el puerto 10250 → 9100</li>
+          <li><strong>RBAC:</strong> el ClusterRole incluye <code>nodes/metrics</code>; sin él, el job <code>kubernetes-nodes</code> da 403</li>
+          <li><strong><code>strategy: Recreate</code>:</strong> PVC RWO, nunca dos Prometheus escribiendo el TSDB</li>
+          <li><strong><code>--web.enable-remote-write-receiver</code>:</strong> Tempo le enviará métricas en el paso 6</li>
+        </ul>
+      </div>
+      <div class="note o"><strong>Datos:</strong> prom/prometheus:v2.47.0 · retención 7 días · PVC <code>nfs-csi</code> 5Gi creado al vuelo por el CSI driver.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ 10 — DEMO PROMETHEUS ═══════════════════════════════════════════════ -->
 <div class="slide demo">
   <div class="demo-badge">🔥 Demo 1 — Prometheus</div>
-  <div class="demo-title">Verificar targets y correr queries</div>
-  <div style="width:100%;max-width:780px;display:flex;flex-direction:column;gap:12px">
-    <div class="note o"><strong>Abrir:</strong> <code>http://192.168.109.142:30090</code> → Status → Targets</div>
+  <div class="demo-title">Targets en UP y primeras queries</div>
+  <div style="width:100%;max-width:820px;display:flex;flex-direction:column;gap:12px">
+    <div class="note o"><strong>Abrir:</strong> <code>http://192.168.109.142:30900</code> → Status → Targets</div>
     <div style="display:flex;flex-direction:column;gap:7px">
-      <div class="pill"><div class="dot up"></div><span class="nm">node-exporter (.142, .143, .144, .145 :9100)</span><span class="val">UP ×4</span></div>
+      <div class="pill"><div class="dot up"></div><span class="nm">node-exporter (uno por nodo, :9100)</span><span class="val">UP ×4</span></div>
       <div class="pill"><div class="dot up"></div><span class="nm">kube-state-metrics.monitoring.svc:8080</span><span class="val">UP</span></div>
+      <div class="pill"><div class="dot up"></div><span class="nm">kubernetes-apiservers · kubernetes-nodes</span><span class="val">UP</span></div>
       <div class="pill"><div class="dot up"></div><span class="nm">prometheus localhost:9090</span><span class="val">UP</span></div>
     </div>
     <div class="g2" style="gap:12px">
       <div>
-        <div class="pql"><small>% CPU usado por nodo</small>100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)</div>
+        <div class="pql"><small>% CPU usado por nodo</small>100 - (avg by (node) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)</div>
         <div class="pql"><small>RAM disponible en GB</small>node_memory_MemAvailable_bytes / 1024 / 1024 / 1024</div>
       </div>
       <div>
         <div class="pql"><small>Pods en estado Running</small>count(kube_pod_status_phase{phase="Running"})</div>
-        <div class="pql"><small>Uso de disco %</small>(1 - node_filesystem_free_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * 100</div>
+        <div class="pql"><small>Deployments con réplicas caídas</small>kube_deployment_status_replicas_unavailable &gt; 0</div>
       </div>
     </div>
   </div>
 </div>
 
-<!-- ═══ 5 — DEMO 2: GRAFANA DASHBOARD ════════════════════════════════════ -->
-<div class="slide demo">
-  <div class="demo-badge">📊 Demo 2 — Grafana</div>
-  <div class="demo-title">Datasource + Dashboard ID 1860</div>
-  <div style="width:100%;max-width:780px;display:flex;flex-direction:column;gap:12px">
-    <div class="note o"><strong>URL:</strong> <code>http://192.168.109.142:30300</code> · admin / Admin123!</div>
-    <div class="g2" style="gap:12px">
-      <div class="card g">
-        <h3>📡 Datasource (si no está)</h3>
-        <ul style="font-size:13px">
-          <li>Connections → Data sources → Add</li>
-          <li>Tipo: <strong>Prometheus</strong></li>
-          <li>URL: <code>http://prometheus.monitoring.svc:9090</code></li>
-          <li>Save &amp; test → "Data source is working"</li>
-        </ul>
-        <div class="note w" style="margin-top:8px;font-size:12px"><strong>⚠️ Usar URL interna</strong>, no :30090</div>
-      </div>
-      <div class="card p">
-        <h3>📊 Importar dashboard</h3>
-        <ul style="font-size:13px">
-          <li>Dashboards → Import</li>
-          <li>ID: <strong>1860</strong> → Load</li>
-          <li>Datasource: Prometheus → Import</li>
-          <li>Filtrar por nodo con el dropdown <strong>host</strong></li>
-          <li>Refresh: cambiar a <strong>5s</strong> para la demo</li>
-        </ul>
-      </div>
-    </div>
-    <div class="note g"><strong>También importar:</strong> ID <code>13332</code> (kube-state-metrics) para ver pods, deployments, PVCs de Kubernetes</div>
-  </div>
-</div>
-
-<!-- ═══ 6 — SECCIÓN LOKI ═══════════════════════════════════════════════════ -->
+<!-- ═══ 11 — SECCIÓN LOGS ══════════════════════════════════════════════════ -->
 <div class="slide section">
   <div class="num">02</div>
-  <h2>Loki + Promtail</h2>
-  <p>Logs de todos los pods del cluster — demo, tekton, argocd — en Grafana</p>
+  <h2>Logs: Loki + Promtail</h2>
+  <p>Pasos 4 y 5 · primero dónde se guardan, después quién los recolecta</p>
 </div>
 
-<!-- ═══ 7 — DEPLOY LOKI ════════════════════════════════════════════════════ -->
+<!-- ═══ 12 — PASO 4-5 LOKI PROMTAIL ════════════════════════════════════════ -->
 <div class="slide content">
-  <div class="hdr">Desplegar <em>Loki</em> + Promtail</div>
+  <div class="hdr"><span>Desplegar <em class="b">Loki</em> + <em class="g">Promtail</em></span><span class="step-tag">Pasos 4 y 5</span></div>
   <div class="g2">
-    <div>
-      <pre><span class="cm"># Prerequisito: etiquetar namespace</span>
-kubectl label namespace monitoring \
-  pod-security.kubernetes.io/enforce=privileged \
-  --overwrite
-
-<span class="cm"># 1. Loki (servidor de logs)</span>
+    <pre><span class="cm"># Paso 4 — Loki (servidor de logs)</span>
 kubectl apply -f loki/loki-configmap.yaml
 kubectl apply -f loki/loki-pvc.yaml
 kubectl apply -f loki/loki-deployment.yaml
 kubectl apply -f loki/loki-service.yaml
+kubectl get pods -n monitoring -l app=loki   <span class="cm"># ~30 s</span>
 
-<span class="cm"># 2. Promtail (colector en cada nodo)</span>
+<span class="cm"># Paso 5 — Promtail (colector en cada nodo)</span>
 kubectl apply -f promtail/promtail-rbac.yaml
 kubectl apply -f promtail/promtail-configmap.yaml
 kubectl apply -f promtail/promtail-daemonset.yaml
+kubectl get pods -n monitoring -l app=promtail -o wide
 
-<span class="cm"># Verificar</span>
-kubectl get pods -n monitoring -l app=loki
-kubectl get pods -n monitoring -l app=promtail</pre>
-    </div>
-    <div style="display:flex;flex-direction:column;gap:12px">
+kubectl logs -n monitoring daemonset/promtail --tail=20
+<span class="cm"># Buscar: "Successfully sent batch"</span></pre>
+    <div class="col">
       <div class="card b">
         <h3>🔄 Cómo funciona</h3>
-        <ul style="font-size:13px">
-          <li><strong>Promtail</strong> corre en cada nodo como DaemonSet</li>
-          <li>Lee <code>/var/log/pods/*</code> — todos los contenedores</li>
+        <ul>
+          <li><strong>Loki</strong> grafana/loki:2.9.4 · :3100 · PVC <code>nfs-csi</code> 5Gi</li>
+          <li><strong>Promtail</strong> es DaemonSet: lee <code>/var/log/pods/*</code> de su nodo</li>
           <li>Agrega labels: namespace, pod, container</li>
-          <li>Envía a <strong>Loki</strong> via push HTTP</li>
-          <li>Loki guarda en PVC NFS (5Gi, 7 días)</li>
+          <li>Envía a Loki por push HTTP (<code>loki.monitoring.svc:3100</code>)</li>
         </ul>
       </div>
       <div class="note w">
-        <strong>Si hay error de permisos NFS:</strong><br>
-        <code style="font-size:11px">ssh root@192.168.109.210 "chown -R 10001:10001 /srv/nfs/k8s"</code><br>
-        <code style="font-size:11px">kubectl rollout restart deployment/loki -n monitoring</code>
+        <strong>Si Loki da <code>permission denied</code>:</strong> descomentar el <code>initContainer</code> de <code>loki-deployment.yaml</code> (hace <code>chown 10001</code> solo sobre <code>/loki</code>) y volver a aplicar.
       </div>
     </div>
   </div>
 </div>
 
-<!-- ═══ 8 — DEMO 3: LOKI LOGS ═════════════════════════════════════════════ -->
-<div class="slide demo">
-  <div class="demo-badge">📄 Demo 3 — Loki</div>
-  <div class="demo-title">Buscar logs de la app y de ArgoCD</div>
-  <div style="width:100%;max-width:800px;display:flex;flex-direction:column;gap:10px">
-    <div class="note b"><strong>Grafana → Explore → Datasource: Loki</strong></div>
-    <div class="g2" style="gap:10px">
-      <div style="display:flex;flex-direction:column;gap:8px">
-        <div class="pql" style="border-color:rgba(31,111,235,.4);color:var(--blue)">
-          <small>Logs de la app (namespace demo)</small>
-          {namespace="demo"}
-        </div>
-        <div class="pql" style="border-color:rgba(31,111,235,.4);color:var(--blue)">
-          <small>Logs del sync de ArgoCD</small>
-          {namespace="argocd"}
-        </div>
-        <div class="pql" style="border-color:rgba(31,111,235,.4);color:var(--blue)">
-          <small>Ver logs de un Task de Tekton</small>
-          {namespace="tekton-pipelines"}
-        </div>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:8px">
-        <div class="pql" style="border-color:rgba(31,111,235,.4);color:var(--blue)">
-          <small>Buscar errores en cualquier namespace</small>
-          {namespace=~"demo|argocd"} |= "error"
-        </div>
-        <div class="pql" style="border-color:rgba(31,111,235,.4);color:var(--blue)">
-          <small>Logs de un pod específico</small>
-          {pod="page-demo-f74bc7f8d-m9b7q"}
-        </div>
-        <div class="note g" style="font-size:12px">
-          <strong>LogQL</strong> es como PromQL pero para logs.<br>
-          <code>|=</code> contiene texto &nbsp; <code>!=</code> no contiene &nbsp;
-          <code>|~ "regex"</code> regex
-        </div>
-      </div>
-    </div>
-    <div class="note b">
-      <strong>Bonus:</strong> Genera tráfico en la app mientras miras los logs en vivo.<br>
-      <code>curl -s http://192.168.109.142:31080/ > /dev/null</code> (repetir varias veces)
-    </div>
-  </div>
-</div>
-
-<!-- ═══ 9 — SECCIÓN TEMPO ══════════════════════════════════════════════════ -->
+<!-- ═══ 13 — SECCIÓN TRAZAS ════════════════════════════════════════════════ -->
 <div class="slide section">
   <div class="num">03</div>
-  <h2>Tempo — Trazas distribuidas</h2>
-  <p>Ver el camino completo de una petición y dónde tardó</p>
+  <h2>Trazas: Tempo</h2>
+  <p>Paso 6 · el camino completo de una petición y dónde tardó</p>
 </div>
 
-<!-- ═══ 10 — DEPLOY TEMPO ═════════════════════════════════════════════════ -->
+<!-- ═══ 14 — PASO 6 TEMPO ══════════════════════════════════════════════════ -->
 <div class="slide content">
-  <div class="hdr">Desplegar <em class="p">Tempo</em> + activar trazas en Tekton</div>
+  <div class="hdr"><span>Desplegar <em class="p">Tempo</em></span><span class="step-tag">Paso 6</span></div>
   <div class="g2">
-    <div>
-      <pre><span class="cm"># 1. Desplegar Tempo</span>
-kubectl apply -f tempo/tempo-configmap.yaml
+    <pre>kubectl apply -f tempo/tempo-configmap.yaml
 kubectl apply -f tempo/tempo-pvc.yaml
 kubectl apply -f tempo/tempo-deployment.yaml
 kubectl apply -f tempo/tempo-service.yaml
 
-<span class="cm"># Verificar</span>
 kubectl get pods -n monitoring -l app=tempo
+kubectl logs -n monitoring deployment/tempo --tail=5
 
-<span class="cm"># 2. Activar trazas en Tekton (OTLP → Tempo)</span>
+<span class="cm"># Opcional: trazas de Tekton → Tempo</span>
 kubectl patch configmap config-tracing \
   -n tekton-pipelines --type merge \
-  -p '{
-    "data": {
-      "backend": "otlp",
-      "endpoint": "tempo.monitoring.svc:4317"
-    }
-  }'
-
+  -p '{"data":{"backend":"otlp","endpoint":"tempo.monitoring.svc:4317"}}'
 kubectl rollout restart deployment/tekton-pipelines-controller \
-  -n tekton-pipelines
-
-<span class="cm"># El siguiente PipelineRun enviará trazas a Tempo</span></pre>
-    </div>
-    <div style="display:flex;flex-direction:column;gap:12px">
+  -n tekton-pipelines</pre>
+    <div class="col">
       <div class="card p">
         <h3>🔗 Protocolos que acepta Tempo</h3>
-        <ul style="font-size:13px">
+        <ul>
           <li><strong>OTLP gRPC</strong> :4317 — Tekton, apps modernas</li>
           <li><strong>OTLP HTTP</strong> :4318 — REST</li>
-          <li><strong>Jaeger HTTP</strong> :14268 — Java, Go</li>
-          <li><strong>Zipkin</strong> :9411 — Spring Boot</li>
+          <li><strong>Jaeger</strong> :14268 / :14250 — Java, Go</li>
+          <li><strong>Zipkin</strong> :9411 — Spring Boot, prueba con curl</li>
+          <li><strong>Consulta</strong> :3200 — la usa Grafana</li>
         </ul>
       </div>
-      <div class="card o">
-        <h3>📤 Traza de prueba manual</h3>
-        <p style="font-size:12px">Si la app no tiene instrumentación, enviar una traza desde <code>curl</code> para demostrar que Tempo funciona.</p>
-        <p style="font-size:12px;margin-top:6px">Ver comando en el README-loki-tempo.md</p>
-      </div>
+      <div class="note p"><strong>Tempo → Prometheus:</strong> su <code>metrics_generator</code> envía métricas de servicios por remote write. Por eso Prometheus arranca con <code>--web.enable-remote-write-receiver</code> desde el paso 3.</div>
     </div>
   </div>
 </div>
 
-<!-- ═══ 11 — DATASOURCES GRAFANA ══════════════════════════════════════════ -->
+<!-- ═══ 15 — SECCIÓN GRAFANA ═══════════════════════════════════════════════ -->
+<div class="slide section">
+  <div class="num">04</div>
+  <h2>Grafana: todo en un solo lugar</h2>
+  <p>Paso 7 · al final, con sus tres datasources ya listos</p>
+</div>
+
+<!-- ═══ 16 — PASO 7 GRAFANA ════════════════════════════════════════════════ -->
 <div class="slide content">
-  <div class="hdr">Conectar <em>Loki y Tempo</em> a Grafana automáticamente</div>
+  <div class="hdr"><span>Desplegar <em class="b">Grafana</em> con Prometheus, Loki y Tempo</span><span class="step-tag">Paso 7</span></div>
   <div class="g2">
-    <div>
-      <pre><span class="cm"># 1. Aplicar el ConfigMap de datasources</span>
+    <pre><span class="cm"># 1. Datasources ANTES del Deployment</span>
 kubectl apply -f grafana-datasources-provisioning.yaml
 
-<span class="cm"># 2. Parchear Grafana para montar el ConfigMap</span>
-kubectl patch deployment grafana \
-  -n monitoring --type=json -p='[
-  {
-    "op": "add",
-    "path": "/spec/template/spec/volumes/-",
-    "value": {
-      "name": "datasources",
-      "configMap": {"name": "grafana-datasources"}
-    }
-  },
-  {
-    "op": "add",
-    "path": "/spec/template/spec/containers/0/volumeMounts/-",
-    "value": {
-      "name": "datasources",
-      "mountPath": "/etc/grafana/provisioning/datasources"
-    }
-  }
-]'
+<span class="cm"># 2. Disco, Deployment (ya monta los datasources) y Service</span>
+kubectl apply -f grafana-pvc.yaml
+kubectl apply -f grafana-deployment.yaml
+kubectl apply -f grafana-service.yaml
+kubectl rollout status deployment/grafana -n monitoring
 
-<span class="cm"># 3. Reiniciar Grafana</span>
-kubectl rollout restart deployment/grafana -n monitoring
-kubectl rollout status deployment/grafana -n monitoring</pre>
-    </div>
-    <div style="display:flex;flex-direction:column;gap:12px">
+<span class="cm"># UI</span>
+<span class="ho">http://192.168.109.142:30300</span>
+<span class="cm"># usuario admin · contraseña: GF_SECURITY_ADMIN_PASSWORD</span>
+<span class="cm"># en grafana-deployment.yaml</span></pre>
+    <div class="col">
       <div class="card g">
-        <h3>✅ Verificar en Grafana UI</h3>
-        <ul style="font-size:13px">
-          <li>Connections → Data sources</li>
-          <li>Deben aparecer automáticamente:<br>
-            <strong>Prometheus</strong>, <strong>Loki</strong>, <strong>Tempo</strong></li>
-          <li>Sin tocar nada en la UI</li>
+        <h3>✅ Provisioning automático</h3>
+        <ul>
+          <li>El ConfigMap <code>grafana-datasources</code> se monta en <code>/etc/grafana/provisioning/datasources</code></li>
+          <li>Ya no hace falta <code>kubectl patch</code> ni configurar nada en la UI</li>
+          <li><code>optional: true</code>: Grafana arranca aunque el ConfigMap no exista</li>
+          <li>Si Grafana ya corría: <code>kubectl rollout restart deployment/grafana -n monitoring</code></li>
         </ul>
       </div>
       <div class="card b">
         <h3>🔗 Correlaciones activas</h3>
-        <ul style="font-size:13px">
-          <li>Prometheus → Tempo: clic en ejemplar → traza</li>
-          <li>Loki → Tempo: clic en traceID en log → traza</li>
-          <li>Tempo → Loki: desde traza → logs del pod</li>
-          <li>Tempo → Prometheus: desde traza → métricas del servicio</li>
+        <ul>
+          <li>Loki → Tempo: clic en el traceID de un log</li>
+          <li>Tempo → Loki: desde una traza, logs del pod</li>
+          <li>Tempo → Prometheus: métricas del servicio</li>
         </ul>
-      </div>
-      <div class="note o" style="font-size:12px">
-        <strong>Provisioning automático:</strong> Grafana carga el directorio
-        <code>/etc/grafana/provisioning/datasources/</code> en cada arranque.
       </div>
     </div>
   </div>
 </div>
 
-<!-- ═══ 12 — DEMO 4: TRACES ════════════════════════════════════════════════ -->
+<!-- ═══ 17 — DEMO GRAFANA + LOKI ═══════════════════════════════════════════ -->
 <div class="slide demo">
-  <div class="demo-badge">🔗 Demo 4 — Tempo</div>
-  <div class="demo-title">Traza de un PipelineRun de Tekton</div>
-  <div style="width:100%;max-width:800px;display:flex;flex-direction:column;gap:10px">
-    <div class="note b"><strong>Paso 1 — Lanzar un PipelineRun</strong></div>
-    <pre style="font-size:12px">
-<span class="cm"># Borrar el run anterior y lanzar uno nuevo</span>
-kubectl delete pipelinerun build-and-deploy-run-1 -n tekton-pipelines
-kubectl apply -f /ruta/tekton-argocd/pipelinerun-demo.yaml
-tkn pipelinerun logs --last -f -n tekton-pipelines</pre>
-    <div class="note p"><strong>Paso 2 — Buscar la traza en Grafana</strong></div>
+  <div class="demo-badge">📊 Demo 2 — Grafana y Loki</div>
+  <div class="demo-title">Datasources, dashboard 1860 y logs</div>
+  <div style="width:100%;max-width:860px;display:flex;flex-direction:column;gap:12px">
+    <div class="g2" style="gap:12px">
+      <div class="card g">
+        <h3>📡 Datasources</h3>
+        <ul>
+          <li>Connections → Data sources</li>
+          <li>Prometheus, Loki, Tempo → <strong>Test</strong> en verde</li>
+        </ul>
+        <h3 style="margin-top:12px">📊 Dashboard de nodos</h3>
+        <ul>
+          <li>Dashboards → Import → ID <strong>1860</strong></li>
+          <li>Datasource Prometheus → Import</li>
+          <li>Refresh a <strong>5s</strong> para la demo</li>
+        </ul>
+      </div>
+      <div class="col" style="gap:6px">
+        <div class="note b"><strong>Explore → Loki</strong></div>
+        <div class="pql l"><small>Logs del stack de monitoreo</small>{namespace="monitoring"}</div>
+        <div class="pql l"><small>Logs de la app (namespace demo)</small>{namespace="demo"}</div>
+        <div class="pql l"><small>Errores en varios namespaces</small>{namespace=~"demo|argocd"} |= "error"</div>
+      </div>
+    </div>
+    <div class="note g"><strong>LogQL</strong> es como PromQL pero para logs: <code>|=</code> contiene · <code>!=</code> no contiene · <code>|~ "regex"</code> expresión regular.</div>
+  </div>
+</div>
+
+<!-- ═══ 18 — DEMO TEMPO ════════════════════════════════════════════════════ -->
+<div class="slide demo">
+  <div class="demo-badge">🔗 Demo 3 — Tempo</div>
+  <div class="demo-title">Enviar una traza de prueba y encontrarla</div>
+  <div style="width:100%;max-width:860px;display:flex;flex-direction:column;gap:10px">
+    <pre style="font-size:12px"><span class="cm"># Traza en formato Zipkin, sin instrumentar ninguna app</span>
+TEMPO_IP=$(kubectl get svc tempo -n monitoring -o jsonpath='{.spec.clusterIP}')
+kubectl run test-trace --rm -it --restart=Never \
+  --image=curlimages/curl:latest -n monitoring -- \
+  curl -X POST "http://$TEMPO_IP:9411/api/v2/spans" \
+  -H "Content-Type: application/json" \
+  -d '[{"traceId":"aabbccddeeff0011","id":"aabbccddeeff0011",
+       "name":"test-bootcamp","timestamp":'"$(date +%s%6N)"',
+       "duration":1500000,"localEndpoint":{"serviceName":"demo-app"}}]'</pre>
     <div class="g2" style="gap:10px">
       <div class="card p">
         <h3>🔍 Grafana → Explore → Tempo</h3>
-        <ul style="font-size:12px">
+        <ul>
           <li>Query type: <strong>Search</strong></li>
-          <li>Service name: <code>tekton-pipelines-controller</code></li>
-          <li>Buscar → ver los spans de cada Task</li>
-          <li>Clic en la traza → ver cascada de tiempos</li>
+          <li>Service name: <code>demo-app</code></li>
+          <li>Abrir la traza <strong>test-bootcamp</strong></li>
         </ul>
       </div>
       <div class="card b">
-        <h3>📄 Ver el log de ese Task</h3>
-        <ul style="font-size:12px">
-          <li>Dentro de la traza, clic en un span</li>
-          <li>Clic en "Logs for this span"</li>
-          <li>Grafana abre Loki con los logs de ese momento</li>
-          <li>Sin buscar manualmente — correlación automática</li>
+        <h3>⚙️ Con Tekton configurado</h3>
+        <ul>
+          <li>Lanzar un PipelineRun</li>
+          <li>Buscar el servicio <code>tekton-pipelines-controller</code></li>
+          <li>Ver la cascada de tiempos de cada Task</li>
         </ul>
       </div>
     </div>
   </div>
 </div>
 
-<!-- ═══ 13 — LAB ════════════════════════════════════════════════════════════ -->
+<!-- ═══ 19 — VERIFICACIÓN ══════════════════════════════════════════════════ -->
 <div class="slide content">
-  <div class="hdr">🧪 Lab — <em>Tu turno</em></div>
+  <div class="hdr"><span>Verificación final: <em>¿funciona cada pieza?</em></span><span class="step-tag">Paso 8</span></div>
+  <table class="tbl">
+    <tr><th>Componente</th><th>Dónde mirar</th><th>Debe salir</th></tr>
+    <tr><td>node-exporter</td><td><code>kubectl get ds -n monitoring</code></td><td>1 Pod por nodo</td></tr>
+    <tr><td>kube-state-metrics</td><td>Prometheus: <code>up{job="kube-state-metrics"}</code></td><td>valor 1</td></tr>
+    <tr><td>Prometheus</td><td><code>:30900</code> → Status → Targets</td><td>todos los jobs en UP</td></tr>
+    <tr><td>Loki + Promtail</td><td>Explore → Loki → <code>{namespace="monitoring"}</code></td><td>líneas de log recientes</td></tr>
+    <tr><td>Tempo</td><td>Explore → Tempo → Search</td><td>traza <code>test-bootcamp</code></td></tr>
+    <tr><td>Grafana</td><td><code>:30300</code> → Data sources → Test</td><td>3 en verde</td></tr>
+  </table>
+  <pre style="margin-top:16px">kubectl get deploy,ds,pvc,svc -n monitoring</pre>
+</div>
+
+<!-- ═══ 20 — TROUBLESHOOTING ═══════════════════════════════════════════════ -->
+<div class="slide content">
+  <div class="hdr"><span>Cuando algo falla</span></div>
+  <table class="tbl">
+    <tr><th>Síntoma</th><th>Causa probable</th><th>Arreglo</th></tr>
+    <tr><td>node-exporter o promtail sin Pods</td><td>namespace sin PodSecurity privileged</td><td><code>kubectl apply -f namespace.yaml</code></td></tr>
+    <tr><td>PVC en Pending</td><td>NFS CSI no instalado o NFS caído</td><td><code>kubectl get pods -n kube-system | grep nfs</code></td></tr>
+    <tr><td>Target <code>kubernetes-nodes</code> en 403</td><td>ClusterRole sin <code>nodes/metrics</code></td><td>re-aplicar <code>prometheus-deployment.yaml</code></td></tr>
+    <tr><td>Loki o Tempo: permission denied</td><td>UID 10001 sin permisos en el NFS</td><td>descomentar el <code>initContainer</code></td></tr>
+    <tr><td>Grafana sin Loki o Tempo</td><td>ConfigMap aplicado después de Grafana</td><td><code>kubectl rollout restart deployment/grafana -n monitoring</code></td></tr>
+    <tr><td>Data source not working</td><td>URL externa en vez de interna</td><td><code>http://prometheus.monitoring.svc:9090</code></td></tr>
+  </table>
+</div>
+
+<!-- ═══ 21 — LAB ═══════════════════════════════════════════════════════════ -->
+<div class="slide content">
+  <div class="hdr"><span>🧪 Lab — <em>Tu turno</em></span></div>
   <div class="g2">
     <ul class="steps">
-      <li><span class="sn">1</span><div><strong>Verificar todos los pods Running</strong><br>
-        <code style="font-size:12px">kubectl get pods -n monitoring</code><br>
-        <span style="color:var(--muted);font-size:13px">loki + promtail ×4 + tempo + prometheus + grafana</span></div></li>
-      <li><span class="sn b">2</span><div><strong>Ejecutar 3 queries PromQL en Prometheus</strong><br>
-        <span style="color:var(--muted);font-size:13px">% CPU, pods Running, RAM disponible</span></div></li>
-      <li><span class="sn p">3</span><div><strong>Importar dashboard 1860 en Grafana</strong><br>
-        <span style="color:var(--muted);font-size:13px">Filtrar por nodo, cambiar refresh a 5s</span></div></li>
-      <li><span class="sn b">4</span><div><strong>Buscar logs de demo y argocd en Loki</strong><br>
-        <code style="font-size:12px">{namespace="demo"} {namespace="argocd"}</code></div></li>
-      <li><span class="sn g">5</span><div><strong>Lanzar un PipelineRun y verlo en Tempo</strong><br>
-        <span style="color:var(--muted);font-size:13px">Buscar por servicio tekton-pipelines-controller</span></div></li>
+      <li><span class="sn">1</span><div><strong>Instalar el stack en el orden de los 9 pasos</strong><br>
+        <span class="sub">Explicar en voz alta por qué cada pieza va antes de la siguiente</span></div></li>
+      <li><span class="sn b">2</span><div><strong>Verificar Targets en Prometheus</strong><br>
+        <span class="sub">node-exporter ×4, kube-state-metrics, apiservers, nodes</span></div></li>
+      <li><span class="sn p">3</span><div><strong>Importar el dashboard 1860 en Grafana</strong><br>
+        <span class="sub">Filtrar por nodo y cambiar el refresh a 5s</span></div></li>
+      <li><span class="sn b">4</span><div><strong>Buscar logs en Loki</strong><br>
+        <code style="font-size:12px">{namespace="monitoring"}</code> <code style="font-size:12px">{namespace="demo"}</code></div></li>
+      <li><span class="sn g">5</span><div><strong>Enviar la traza de prueba y verla en Tempo</strong><br>
+        <span class="sub">Servicio <code>demo-app</code>, traza <code>test-bootcamp</code></span></div></li>
     </ul>
-    <div style="display:flex;flex-direction:column;gap:12px">
+    <div class="col">
       <div class="card o">
         <h3>📎 Referencia rápida</h3>
-        <table style="font-size:12px;width:100%;border-collapse:collapse">
-          <tr><td style="padding:4px 0;color:var(--muted)">Prometheus</td><td><code>:30090</code></td></tr>
-          <tr><td style="padding:4px 0;color:var(--muted)">Grafana</td><td><code>:30300</code></td></tr>
-          <tr><td style="padding:4px 0;color:var(--muted)">Loki (interno)</td><td><code>loki.monitoring.svc:3100</code></td></tr>
-          <tr><td style="padding:4px 0;color:var(--muted)">Tempo (interno)</td><td><code>tempo.monitoring.svc:3200</code></td></tr>
-          <tr><td style="padding:4px 0;color:var(--muted)">Grafana admin</td><td><code>admin / Admin123!</code></td></tr>
+        <table class="tbl">
+          <tr><td>Prometheus</td><td><code>192.168.109.142:30900</code></td></tr>
+          <tr><td>Grafana</td><td><code>192.168.109.142:30300</code></td></tr>
+          <tr><td>Loki (interno)</td><td><code>loki.monitoring.svc:3100</code></td></tr>
+          <tr><td>Tempo (interno)</td><td><code>tempo.monitoring.svc:3200</code></td></tr>
+          <tr><td>Archivos</td><td><code>k8s-labs/monitoring/</code></td></tr>
         </table>
       </div>
       <div class="note g">
-        <strong>✅ Entregable:</strong> Screenshot de Grafana con los 3 datasources activos (Prometheus, Loki, Tempo) y un log de la app visible en Explore.
+        <strong>✅ Entregable:</strong> captura de Grafana con los 3 datasources en verde y un log visible en Explore.
       </div>
     </div>
   </div>
 </div>
 
-<!-- ═══ 14 — CLOSE ══════════════════════════════════════════════════════════ -->
+<!-- ═══ 22 — CLOSE ═════════════════════════════════════════════════════════ -->
 <div class="slide close">
   <div class="close-ico">🎯</div>
-  <h2>Observabilidad completa</h2>
-  <p style="color:var(--muted);font-size:17px;max-width:560px;margin:0 auto 24px">
-    Métricas + Logs + Trazas enlazados. De una alerta en Prometheus a la línea exacta de código que falló.
+  <h2>Observabilidad completa, en orden</h2>
+  <p style="color:var(--muted);font-size:17px;max-width:600px;margin:0 auto 24px">
+    Namespace → exportadores → Prometheus → Loki → Promtail → Tempo → Grafana. Métricas, logs y trazas enlazados en un solo lugar.
   </p>
   <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center">
-    <div class="note o" style="width:200px;text-align:left"><strong>🔥 Prometheus</strong><br><code>192.168.109.142:30090</code></div>
-    <div class="note b" style="width:200px;text-align:left"><strong>📄 Loki</strong><br><code>loki.monitoring.svc:3100</code></div>
-    <div class="note" style="width:200px;text-align:left;background:rgba(163,113,247,.1);border-left:4px solid var(--purple)"><strong>🔗 Tempo</strong><br><code>tempo.monitoring.svc:3200</code></div>
-    <div class="note" style="width:200px;text-align:left;background:rgba(163,113,247,.1);border-left:4px solid var(--purple)"><strong>📊 Grafana</strong><br><code>192.168.109.142:30300</code></div>
+    <div class="note o" style="width:210px;text-align:left"><strong>🔥 Prometheus</strong><br><code>192.168.109.142:30900</code></div>
+    <div class="note b" style="width:210px;text-align:left"><strong>📄 Loki</strong><br><code>loki.monitoring.svc:3100</code></div>
+    <div class="note p" style="width:210px;text-align:left"><strong>🔗 Tempo</strong><br><code>tempo.monitoring.svc:3200</code></div>
+    <div class="note g" style="width:210px;text-align:left"><strong>📊 Grafana</strong><br><code>192.168.109.142:30300</code></div>
   </div>
   <p style="margin-top:28px;color:var(--muted);font-size:13px"><span class="kbd">←</span> <span class="kbd">→</span> navegar · <span class="kbd">Home</span> inicio · <span class="kbd">End</span> final</p>
 </div>
@@ -554,9 +734,9 @@ tkn pipelinerun logs --last -f -n tekton-pipelines</pre>
 </div><!-- /deck -->
 
 <div class="nav">
-  <button onclick="go(-1)">← Anterior</button>
-  <span id="cnt">1 / 14</span>
-  <button onclick="go(1)">Siguiente →</button>
+  <button type="button" onclick="go(-1)">← Anterior</button>
+  <span id="cnt">1 / 22</span>
+  <button type="button" onclick="go(1)">Siguiente →</button>
 </div>
 
 <script>
@@ -583,6 +763,7 @@ tkn pipelinerun logs --last -f -n tekton-pipelines</pre>
   let tx = 0;
   document.addEventListener('touchstart', e => tx = e.touches[0].clientX);
   document.addEventListener('touchend',   e => { const d = e.changedTouches[0].clientX - tx; if (Math.abs(d) > 50) go(d < 0 ? 1 : -1); });
+  cnt.textContent = `1 / ${slides.length}`;
   prog.style.width = `${(1 / slides.length) * 100}%`;
 </script>
 </body>

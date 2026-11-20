@@ -7,6 +7,8 @@ metadata:
     app: grafana
 spec:
   replicas: 1
+  strategy:
+    type: Recreate       # grafana.db (SQLite) en PVC RWO: un solo Pod a la vez
   selector:
     matchLabels:
       app: grafana
@@ -53,7 +55,15 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /var/lib/grafana
+            - name: datasources
+              mountPath: /etc/grafana/provisioning/datasources
       volumes:
         - name: data
           persistentVolumeClaim:
             claimName: grafana-pvc
+        # Datasources Prometheus + Loki + Tempo (grafana-datasources-provisioning.yaml).
+        # optional: Grafana arranca aunque el ConfigMap aún no exista.
+        - name: datasources
+          configMap:
+            name: grafana-datasources
+            optional: true
