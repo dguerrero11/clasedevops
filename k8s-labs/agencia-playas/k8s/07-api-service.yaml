@@ -1,0 +1,22 @@
+# NodePort 31090. El page-demo de la clase 4 usa el 31080, así que las dos
+# aplicaciones conviven sin pisarse.
+#
+#   http://192.168.109.142:31090         portada con los destinos
+#   http://192.168.109.142:31090/api/destinos
+#   http://192.168.109.142:31090/health
+apiVersion: v1
+kind: Service
+metadata:
+  name: agencia-api
+  namespace: agencia
+  labels:
+    app: agencia-api
+spec:
+  type: NodePort
+  selector:
+    app: agencia-api
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+      nodePort: 31090

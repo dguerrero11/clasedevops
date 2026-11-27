@@ -1,0 +1,15 @@
+# Configuración NO sensible. Va en Git y se ve en claro a propósito:
+# el contraste con el Secret es la mitad de la lección.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: agencia-config
+  namespace: agencia
+data:
+  # postgres-0 es el nombre estable que le da el StatefulSet; agencia-db es el
+  # Service headless. Esa dirección no cambia aunque el pod se recree.
+  PGHOST: "postgres-0.agencia-db.agencia.svc.cluster.local"
+  PGPORT: "5432"
+  PGDATABASE: "agencia"
+  AGENCIA_NOMBRE: "Playas de México"
+  APP_VERSION: "v1"

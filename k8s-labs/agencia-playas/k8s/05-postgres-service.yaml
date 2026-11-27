@@ -1,0 +1,25 @@
+# Service headless: clusterIP None.
+#
+# No balancea nada, y eso es lo que queremos. Lo que hace es dar DNS a cada
+# pod del StatefulSet con un nombre estable:
+#
+#   postgres-0.agencia-db.agencia.svc.cluster.local
+#
+# Ese es el PGHOST del ConfigMap. Con un Service normal la API hablaría con
+# "alguno" de los pods de la base, que para una base de datos con estado es
+# exactamente lo que no quieres.
+apiVersion: v1
+kind: Service
+metadata:
+  name: agencia-db
+  namespace: agencia
+  labels:
+    app: postgres
+spec:
+  clusterIP: None
+  selector:
+    app: postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432

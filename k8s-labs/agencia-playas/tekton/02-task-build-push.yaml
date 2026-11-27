@@ -1,0 +1,60 @@
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: agencia-build-push
+  namespace: tekton-pipelines
+spec:
+  params:
+    - name: image
+      description: "Imagen destino con tag. Ej: guerrero11dan/agencia-playas-api:v1"
+      type: string
+    - name: context
+      description: Directorio de contexto del build, relativo al workspace
+      type: string
+      default: k8s-labs/agencia-playas/api
+    - name: dockerfile
+      description: Nombre del Dockerfile dentro del contexto
+      type: string
+      default: ./Dockerfile
+  results:
+    # Lo que aprendimos en la clase 6: el digest es la única referencia
+    # inmutable. Sin este result se queda en el log y se pierde.
+    - name: IMAGE_DIGEST
+      description: Digest sha256 de la imagen publicada
+  workspaces:
+    - name: source
+      description: Workspace con el código clonado
+  steps:
+    - name: build-and-push
+      image: gcr.io/kaniko-project/executor:v1.19.0
+      args:
+        - --dockerfile=$(workspaces.source.path)/$(params.context)/$(params.dockerfile)
+        - --context=$(workspaces.source.path)/$(params.context)
+        - --destination=$(params.image)
+        - --digest-file=/tekton/results/IMAGE_DIGEST
+        - --cache=true
+        - --cache-ttl=24h
+        - --verbosity=info
+      env:
+        - name: DOCKER_CONFIG
+          value: /kaniko/.docker
+      volumeMounts:
+        - name: docker-config
+          mountPath: /kaniko/.docker
+      # En tekton.dev/v1 el campo se llama computeResources. En v1beta1 era
+      # "resources", y ese cambio de nombre es una de las pocas cosas que de
+      # verdad hay que tocar al migrar de API.
+      computeResources:
+        requests:
+          memory: "512Mi"
+          cpu: "250m"
+        limits:
+          memory: "1Gi"
+  volumes:
+    - name: docker-config
+      secret:
+        # El mismo Secret de Docker Hub que ya usa el lab de la clase 4.
+        secretName: docker-credentials
+        items:
+          - key: .dockerconfigjson
+            path: config.json

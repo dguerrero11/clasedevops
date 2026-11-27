@@ -1,0 +1,50 @@
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: agencia-build
+  namespace: tekton-pipelines
+spec:
+  params:
+    - name: repo-url
+      description: Repositorio con el código de la agencia
+      type: string
+      default: "https://github.com/dguerrero11/clasedevops"
+    - name: revision
+      type: string
+      default: main
+    - name: image
+      description: "El tag es solo una etiqueta legible: lo que se despliega es
+        el digest que este pipeline devuelve en IMAGE_DIGEST."
+      type: string
+      default: "guerrero11dan/agencia-playas-api:v1"
+  workspaces:
+    - name: shared-source
+      description: Workspace compartido entre los dos Tasks
+  results:
+    - name: IMAGE_DIGEST
+      description: Digest a fijar en k8s/06-api-deployment.yaml
+      value: $(tasks.build-push.results.IMAGE_DIGEST)
+  tasks:
+    - name: clone
+      taskRef:
+        name: agencia-git-clone
+      params:
+        - name: url
+          value: $(params.repo-url)
+        - name: revision
+          value: $(params.revision)
+      workspaces:
+        - name: source
+          workspace: shared-source
+
+    - name: build-push
+      taskRef:
+        name: agencia-build-push
+      runAfter:
+        - clone
+      params:
+        - name: image
+          value: $(params.image)
+      workspaces:
+        - name: source
+          workspace: shared-source

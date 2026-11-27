@@ -1,0 +1,34 @@
+# Lanzar:  kubectl create -f tekton/04-pipelinerun.yaml
+# Logs:    tkn pipelinerun logs --last -f -n tekton-pipelines
+#
+# Con generateName y kubectl CREATE, no APPLY: un apply sobre generateName
+# falla con "cannot use generate name with apply". Está en la tabla de errores
+# reales de la clase 4.
+#
+# El nombre del workspace tiene que ser EXACTAMENTE el que declara el
+# Pipeline: shared-source. Si pones otro, Tekton lo rechaza en admisión con
+# InvalidWorkspaceBindings y el run dura 0s.
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  generateName: agencia-build-
+  namespace: tekton-pipelines
+spec:
+  pipelineRef:
+    name: agencia-build
+  params:
+    - name: repo-url
+      value: "https://github.com/dguerrero11/clasedevops"
+    - name: revision
+      value: main
+    - name: image
+      value: "guerrero11dan/agencia-playas-api:v1"
+  workspaces:
+    - name: shared-source
+      volumeClaimTemplate:
+        spec:
+          accessModes: ["ReadWriteOnce"]
+          storageClassName: nfs-csi
+          resources:
+            requests:
+              storage: 1Gi

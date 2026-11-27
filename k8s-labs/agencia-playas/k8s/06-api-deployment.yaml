@@ -1,0 +1,83 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agencia-api
+  namespace: agencia
+  labels:
+    app: agencia-api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: agencia-api
+  template:
+    metadata:
+      labels:
+        app: agencia-api
+    spec:
+      initContainers:
+        # La API no arranca hasta que la base conteste. Sin esto, los pods
+        # entran en CrashLoopBackOff durante el primer minuto y el alumno cree
+        # que algo está roto. Un initContainer expresa la dependencia en el
+        # manifiesto en vez de dejarla al azar del orden de arranque.
+        - name: espera-db
+          image: postgres:16-alpine
+          command:
+            - sh
+            - -c
+            - |
+              echo "Esperando a $PGHOST:$PGPORT ..."
+              until pg_isready -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE"; do
+                sleep 2
+              done
+              echo "La base responde. Arrancando la API."
+          envFrom:
+            - configMapRef:
+                name: agencia-config
+            - secretRef:
+                name: agencia-db-secret
+      containers:
+        - name: api
+          # Tag mutable solo para el primer despliegue. El ejercicio 5 del lab
+          # lo cambia por @sha256:... — ver la clase 6.
+          image: guerrero11dan/agencia-playas-api:v1
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            # Lo no sensible, desde Git.
+            - configMapRef:
+                name: agencia-config
+            # Las credenciales, desde el Secret que no está en Git.
+            - secretRef:
+                name: agencia-db-secret
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          # readiness consulta la base: si la base no responde, este pod sale
+          # del Service y deja de recibir tráfico.
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 3
+          # liveness NO consulta la base, a propósito. Si lo hiciera, una caída
+          # de la base reiniciaría todos los pods en bucle: dos incidentes en
+          # lugar de uno.
+          livenessProbe:
+            httpGet:
+              path: /ping
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "500m"

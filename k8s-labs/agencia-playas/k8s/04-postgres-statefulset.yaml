@@ -1,0 +1,91 @@
+# PostgreSQL como StatefulSet y no como Deployment, por tres razones que se
+# ven a simple vista:
+#   1. Nombre estable: el pod se llama postgres-0 siempre, así que la API
+#      puede apuntar a una dirección fija.
+#   2. PVC propio por réplica, vía volumeClaimTemplates.
+#   3. El PVC sobrevive al borrado del pod. Es el ejercicio 2 del lab.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: agencia
+  labels:
+    app: postgres
+spec:
+  serviceName: agencia-db        # debe coincidir con el Service headless
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      securityContext:
+        # La imagen de postgres corre como uid 999. Sobre NFS hace falta que
+        # el grupo pueda escribir el directorio de datos.
+        fsGroup: 999
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            # El usuario y la contraseña vienen del Secret que creaste a mano.
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: agencia-db-secret
+                  key: PGUSER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: agencia-db-secret
+                  key: PGPASSWORD
+            - name: POSTGRES_DB
+              valueFrom:
+                configMapKeyRef:
+                  name: agencia-config
+                  key: PGDATABASE
+            # Subdirectorio a propósito: si PGDATA apunta a la raíz del montaje
+            # NFS, Postgres se queja de que el directorio no está vacío.
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          volumeMounts:
+            - name: datos
+              mountPath: /var/lib/postgresql/data
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: 5432
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "100m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+      volumes:
+        - name: init
+          configMap:
+            name: postgres-init
+  volumeClaimTemplates:
+    - metadata:
+        name: datos
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: nfs-csi
+        resources:
+          requests:
+            storage: 2Gi
