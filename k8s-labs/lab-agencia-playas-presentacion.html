@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lab · Agencia de viajes Playas de México</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --border: #30363d;
+    --accent: #238636;
+    --accent2: #1f6feb;
+    --accent3: #a371f7;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --yellow: #d29922;
+    --red: #da3633;
+    --cyan: #39c5cf;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* ── SLIDE CONTAINER ── */
+  .deck { width: 100vw; height: 100vh; position: relative; }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 48px 64px;
+    opacity: 0;
+    transition: opacity .35s ease;
+  }
+  .slide.active { display: flex; opacity: 1; }
+
+  /* ── NAVIGATION ── */
+  .nav {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: rgba(22,27,34,.9);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 8px 20px;
+    font-size: 13px;
+    color: var(--muted);
+    backdrop-filter: blur(8px);
+    z-index: 100;
+  }
+  .nav button {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 4px 14px;
+    cursor: pointer;
+    font-size: 14px;
+    transition: background .2s;
+  }
+  .nav button:hover { background: var(--accent2); border-color: var(--accent2); }
+
+  .progress {
+    position: fixed;
+    top: 0; left: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--accent2), var(--accent3));
+    transition: width .3s ease;
+    z-index: 200;
+  }
+
+  /* ── SLIDE TYPES ── */
+
+  /* COVER */
+  .slide-cover { background: radial-gradient(ellipse at 60% 40%, #0e2a4d 0%, var(--bg) 70%); }
+  .slide-cover .eyebrow {
+    font-size: 13px; letter-spacing: .12em; text-transform: uppercase;
+    color: var(--accent2); margin-bottom: 16px; font-weight: 600;
+  }
+  .slide-cover h1 {
+    font-size: clamp(32px, 5vw, 58px);
+    font-weight: 800;
+    line-height: 1.1;
+    text-align: center;
+    margin-bottom: 20px;
+  }
+  .slide-cover h1 span { color: var(--accent2); }
+  .slide-cover .subtitle {
+    font-size: 18px; color: var(--muted); text-align: center; max-width: 640px;
+  }
+  .slide-cover .tags { display: flex; gap: 10px; margin-top: 32px; flex-wrap: wrap; justify-content: center; }
+  .tag {
+    background: rgba(31,111,235,.15);
+    border: 1px solid rgba(31,111,235,.4);
+    color: var(--accent2);
+    padding: 4px 14px; border-radius: 999px; font-size: 13px;
+  }
+  .tag.green { background: rgba(35,134,54,.15); border-color: rgba(35,134,54,.4); color: var(--accent); }
+  .tag.purple { background: rgba(163,113,247,.15); border-color: rgba(163,113,247,.4); color: var(--accent3); }
+  .tag.yellow { background: rgba(210,153,34,.15); border-color: rgba(210,153,34,.4); color: var(--yellow); }
+
+  /* SECTION DIVIDER */
+  .slide-section {
+    background: linear-gradient(135deg, #0e1e3d 0%, var(--bg) 100%);
+    text-align: center;
+  }
+  .slide-section .section-num {
+    font-size: 80px; font-weight: 900; line-height: 1;
+    background: linear-gradient(135deg, var(--accent2), var(--accent3));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    margin-bottom: 12px;
+  }
+  .slide-section h2 { font-size: clamp(28px, 4vw, 48px); font-weight: 800; margin-bottom: 12px; }
+  .slide-section p { color: var(--muted); font-size: 18px; }
+
+  /* CONTENT */
+  .slide-content { align-items: flex-start; }
+  .slide-content .slide-header {
+    font-size: clamp(22px, 3vw, 36px); font-weight: 700;
+    margin-bottom: 32px; width: 100%;
+    border-bottom: 2px solid var(--border);
+    padding-bottom: 16px;
+  }
+  .slide-content .slide-header span { color: var(--accent2); }
+
+  /* TWO COLUMNS */
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; width: 100%; }
+  .cols.c3 { grid-template-columns: 1fr 1fr 1fr; }
+
+  /* CARDS */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+  }
+  .card h3 { font-size: 16px; font-weight: 700; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+  .card p, .card li { font-size: 15px; color: var(--muted); line-height: 1.7; }
+  .card ul { padding-left: 18px; }
+  .card.accent-blue { border-top: 3px solid var(--accent2); }
+  .card.accent-green { border-top: 3px solid var(--accent); }
+  .card.accent-purple { border-top: 3px solid var(--accent3); }
+  .card.accent-yellow { border-top: 3px solid var(--yellow); }
+
+  /* LIST */
+  .step-list { list-style: none; width: 100%; }
+  .step-list li {
+    display: flex; align-items: flex-start; gap: 16px;
+    padding: 14px 0; border-bottom: 1px solid var(--border);
+    font-size: 16px; line-height: 1.5;
+  }
+  .step-list li:last-child { border: none; }
+  .step-num {
+    min-width: 32px; height: 32px;
+    background: var(--accent2); border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700; color: #fff;
+    flex-shrink: 0;
+  }
+  .step-num.green { background: var(--accent); }
+  .step-num.purple { background: var(--accent3); }
+
+  /* CODE */
+  pre {
+    background: #010409;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 24px;
+    font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+    font-size: 14px;
+    line-height: 1.7;
+    overflow-x: auto;
+    width: 100%;
+    color: #e6edf3;
+  }
+  .kw { color: #ff7b72; }
+  .str { color: #a5d6ff; }
+  .cm { color: var(--muted); font-style: italic; }
+  .hi { color: var(--accent); font-weight: 600; }
+  .hi2 { color: var(--accent2); font-weight: 600; }
+  .hi3 { color: var(--accent3); }
+
+  /* FLOW DIAGRAM */
+  .flow {
+    display: flex; align-items: center; gap: 0;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px 24px; width: 100%;
+    flex-wrap: wrap; justify-content: center;
+  }
+  .flow-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 18px;
+    text-align: center;
+    font-size: 14px; font-weight: 600;
+    min-width: 110px;
+  }
+  .flow-box .icon { font-size: 22px; display: block; margin-bottom: 4px; }
+  .flow-box.blue { border-color: var(--accent2); color: var(--accent2); }
+  .flow-box.green { border-color: var(--accent); color: var(--accent); }
+  .flow-box.purple { border-color: var(--accent3); color: var(--accent3); }
+  .flow-box.yellow { border-color: var(--yellow); color: var(--yellow); }
+  .flow-arrow { color: var(--muted); font-size: 22px; margin: 0 4px; }
+
+  /* BADGE */
+  .badge {
+    display: inline-block; padding: 3px 12px; border-radius: 999px;
+    font-size: 12px; font-weight: 700;
+  }
+  .badge.blue { background: rgba(31,111,235,.2); color: var(--accent2); border: 1px solid rgba(31,111,235,.4); }
+  .badge.green { background: rgba(35,134,54,.2); color: var(--accent); border: 1px solid rgba(35,134,54,.4); }
+  .badge.red { background: rgba(218,54,51,.2); color: var(--red); border: 1px solid rgba(218,54,51,.4); }
+
+  /* CALLOUT */
+  .callout {
+    width: 100%;
+    border-radius: 10px;
+    padding: 16px 20px;
+    font-size: 15px;
+    line-height: 1.6;
+    margin: 8px 0;
+  }
+  .callout.info { background: rgba(31,111,235,.1); border-left: 4px solid var(--accent2); }
+  .callout.warn { background: rgba(210,153,34,.1); border-left: 4px solid var(--yellow); }
+  .callout.success { background: rgba(35,134,54,.1); border-left: 4px solid var(--accent); }
+  .callout.danger { background: rgba(218,54,51,.1); border-left: 4px solid var(--red); }
+  .callout strong { font-weight: 700; }
+
+  /* BIG QUESTION */
+  .big-q {
+    font-size: clamp(22px, 3.5vw, 42px);
+    font-weight: 800;
+    text-align: center;
+    color: var(--accent2);
+    line-height: 1.3;
+    max-width: 800px;
+    margin-bottom: 24px;
+  }
+
+  /* DEMO SLIDE */
+  .slide-demo { background: radial-gradient(ellipse at 30% 70%, #0e2a1a 0%, var(--bg) 70%); }
+  .demo-label {
+    font-size: 13px; letter-spacing: .15em; text-transform: uppercase;
+    color: var(--accent); font-weight: 700; margin-bottom: 16px;
+  }
+  .demo-title { font-size: clamp(28px, 4vw, 48px); font-weight: 800; margin-bottom: 24px; text-align: center; }
+
+  /* TABLE */
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th { background: var(--surface); color: var(--muted); font-weight: 600;
+       text-align: left; padding: 10px 16px; border-bottom: 2px solid var(--border); }
+  td { padding: 12px 16px; border-bottom: 1px solid var(--border); }
+  tr:last-child td { border: none; }
+  tr:hover td { background: rgba(255,255,255,.02); }
+
+  /* CLOSE SLIDE */
+  .slide-close { text-align: center; }
+  .close-icon { font-size: 64px; margin-bottom: 16px; }
+  .slide-close h2 { font-size: 36px; font-weight: 800; margin-bottom: 12px; }
+
+  /* KEYBOARD HINT */
+  .kbd {
+    display: inline-block;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 7px;
+    font-size: 12px;
+    font-family: monospace;
+  }
+
+  /* ── Botones de evaluación en la barra ── */
+  .nav a.navlink {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 4px 12px;
+    font-size: 13px;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background .2s, border-color .2s;
+  }
+  .nav a.navlink:hover { background: var(--accent); border-color: var(--accent); }
+  .nav a.navlink.alt:hover { background: var(--accent3, var(--accent2)); border-color: var(--accent3, var(--accent2)); }
+  /* EVAL-CSS-INICIO */
+  /* ── Botones de evaluación en la barra ── */
+  .nav a.navlink {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 4px 12px;
+    font-size: 13px;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background .2s, border-color .2s;
+  }
+  .nav a.navlink:hover { background: var(--accent); border-color: var(--accent); }
+  .nav a.navlink.alt:hover { background: var(--accent3, var(--accent2)); border-color: var(--accent3, var(--accent2)); }
+
+  /* ── Diapositivas de práctica y ejercicios (2.5 h) ── */
+  .plan-25 table, .plan-25 .tbl { table-layout: fixed; width: 100%; }
+  .plan-25 table th, .plan-25 table td { overflow-wrap: anywhere; }
+  .plan-25 table td:first-child, .plan-25 table th:first-child { width: 76px; }
+  .plan-25 table td:nth-child(2) { width: 24%; }
+  .plan-25 .tbl td:nth-child(3), .plan-25 .tbl th:nth-child(3) { width: 74px; }
+  .plan-25 code { white-space: normal; overflow-wrap: anywhere; }
+  .ej-25 .cols, .ej-25 .g2, .ej-25 .col { min-width: 0; gap: 16px; }
+  .ej-25 .card { min-width: 0; padding: 16px 18px; }
+  .ej-25 .card h3 { font-size: 15px; margin-bottom: 8px; }
+  .ej-25 pre { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere;
+    font-size: 12px; line-height: 1.5; padding: 10px 12px; }
+  .ej-25 .callout, .ej-25 .note { padding: 8px 12px; }
+  /* UTILITARIAS-FALTANTES: clases que el HTML ya usaba sin regla */
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; line-height: 1.6; }
+  .sm { font-size: 12px; line-height: 1.55; }
+  .card.accent-red { border-top: 3px solid var(--red); }
+  /* EVAL-CSS-FIN */
+</style>
+</head>
+<body>
+
+<div class="progress" id="progress"></div>
+
+<div class="deck" id="deck">
+
+  <!-- ══ 1 — PORTADA ══ -->
+  <div class="slide slide-cover active">
+    <div class="eyebrow">Bootcamp Kubernetes · Ejercicio final</div>
+    <h1>Agencia de viajes<br><span>Playas de México</span></h1>
+    <p class="subtitle">Una API que lee doce destinos de PostgreSQL. El ejercicio que usa todas las piezas del curso a la vez: Secret, PVC, StatefulSet, sondas, Tekton y Argo CD.</p>
+    <div class="tags">
+      <span class="tag purple">Flask</span>
+      <span class="tag green">PostgreSQL 16</span>
+      <span class="tag yellow">StatefulSet · nfs-csi</span>
+      <span class="tag">Tekton v1</span>
+      <span class="tag purple">Argo CD</span>
+      <span class="tag red">5 ejercicios</span>
+    </div>
+  </div>
+
+  <!-- ══ 2 — RUTA ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">Ruta del <span>ejercicio</span></div>
+    <table>
+      <tr><th>Parte</th><th>Tema</th><th>Pregunta que responde</th></tr>
+      <tr><td><span class="badge purple">01</span></td><td><strong>Por qué este ejercicio</strong></td><td class="muted">¿Qué no alcanza a enseñar una aplicación sin estado?</td></tr>
+      <tr><td><span class="badge purple">02</span></td><td><strong>La arquitectura</strong></td><td class="muted">¿Quién habla con quién, y por qué la base no es un Deployment?</td></tr>
+      <tr><td><span class="badge yellow">03</span></td><td><strong>Configuración y secretos</strong></td><td class="muted">Si el YAML se ve igual, ¿por qué uno va a Git y el otro no?</td></tr>
+      <tr><td><span class="badge yellow">04</span></td><td><strong>Las sondas</strong></td><td class="muted">¿Por qué una consulta la base y la otra no debe hacerlo?</td></tr>
+      <tr><td><span class="badge green">05</span></td><td><strong>Instalación</strong></td><td class="muted">¿En qué orden, y qué crea cada quién?</td></tr>
+      <tr><td><span class="badge green">06</span></td><td><strong>Verificación</strong></td><td class="muted">¿Cómo sé que está bien y no solo que está arriba?</td></tr>
+      <tr><td><span class="badge red">07</span></td><td><strong>Los cinco ejercicios</strong></td><td class="muted">Romper cada pieza a propósito y explicar el síntoma</td></tr>
+    </table>
+    <div class="callout info small" style="margin-top:14px">Todo vive en <code>k8s-labs/agencia-playas/</code> del repo <code>clasedevops</code>. La app queda en <code>http://192.168.109.142:31090</code>, junto al <code>page-demo</code> de la clase 4 que usa el <code>31080</code>: los dos pueden estar arriba a la vez.</div>
+  </div>
+
+  <!-- ══ 3 — SECCIÓN 1 ══ -->
+  <div class="slide slide-section">
+    <div class="section-num">01</div>
+    <h2>Por qué <span>este ejercicio</span></h2>
+    <p>El <code>page-demo</code> de la clase 4 es un nginx con un <code>index.html</code>. Funciona, y por eso mismo no enseña lo difícil.</p>
+  </div>
+
+  <!-- ══ 4 — COMPARACIÓN ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">Lo que una app sin estado <span>no puede mostrar</span></div>
+    <table>
+      <tr><th>Pieza</th><th><code>page-demo</code></th><th>Agencia</th></tr>
+      <tr><td><strong>ConfigMap</strong></td><td class="muted">no usa</td><td>host y nombre de la base, en claro y en Git</td></tr>
+      <tr><td><strong>Secret</strong></td><td class="muted">no usa</td><td>usuario y contraseña, <strong>fuera de Git</strong></td></tr>
+      <tr><td><strong>Persistencia</strong></td><td class="muted">no tiene datos</td><td>PVC de 2Gi en <code>nfs-csi</code></td></tr>
+      <tr><td><strong>Identidad estable</strong></td><td class="muted">pods intercambiables</td><td><code>postgres-0</code> con Service headless</td></tr>
+      <tr><td><strong>Dependencias</strong></td><td class="muted">ninguna</td><td>la API no arranca sin la base</td></tr>
+      <tr><td><strong>Sondas con sentido</strong></td><td class="muted">un <code>GET /</code> siempre responde</td><td><code>/health</code> consulta la base; <code>/ping</code> no</td></tr>
+    </table>
+    <div class="cols" style="margin-top:16px">
+      <div class="card accent-blue"><h3>Lo que sí hereda del page-demo</h3>
+        <p class="small">El mismo ciclo completo: Tekton construye con Kaniko, Argo CD reconcilia contra Git, y el digest es la única referencia inmutable. Nada de eso cambia.</p>
+      </div>
+      <div class="card accent-yellow"><h3>Lo que agrega</h3>
+        <p class="small">Estado. Y con el estado llegan las preguntas que de verdad aparecen en producción: dónde viven los datos, quién tiene las credenciales, qué pasa cuando una dependencia se cae, y por qué cambiar el esquema no es como cambiar un YAML.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ 5 — SECCIÓN 2 ══ -->
+  <div class="slide slide-section">
+    <div class="section-num">02</div>
+    <h2>La <span>arquitectura</span></h2>
+    <p>Dos cargas de trabajo con naturalezas opuestas en el mismo namespace.</p>
+  </div>
+
+  <!-- ══ 6 — EL FLUJO ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">Quién habla <span>con quién</span></div>
+    <div class="cols c3">
+      <div class="card accent-blue"><h3>🌐 El visitante</h3>
+        <pre class="sm">Service agencia-api
+type: NodePort
+nodePort: <span class="str">31090</span>
+  → puerto 8080 del pod</pre>
+        <p class="small muted">Balancea entre las 2 réplicas de la API. El pie de la página dice qué pod contestó: recarga y verás alternar.</p>
+      </div>
+      <div class="card accent-purple"><h3>⚙️ La API</h3>
+        <pre class="sm">Deployment agencia-api
+replicas: 2
+image: agencia-playas-api
+<span class="cm"># sin estado: intercambiable</span></pre>
+        <p class="small muted">Gunicorn con 2 workers. Abre una conexión por petición y lee la tabla <code>destinos</code>.</p>
+      </div>
+      <div class="card accent-green"><h3>🗄️ La base</h3>
+        <pre class="sm">StatefulSet postgres
+replicas: 1
+PVC 2Gi · nfs-csi
+<span class="cm"># con estado: irreemplazable</span></pre>
+        <p class="small muted">Nombre fijo <code>postgres-0</code>. El PVC sobrevive al borrado del pod.</p>
+      </div>
+    </div>
+    <div class="callout info" style="margin-top:18px">La dirección que la API tiene configurada no es una IP ni un Service normal:
+      <pre class="sm" style="margin-top:8px">PGHOST: postgres-0.agencia-db.agencia.svc.cluster.local
+        <span class="cm">│         │          │</span>
+        <span class="cm">│         │          └─ namespace</span>
+        <span class="cm">│         └─ Service headless (clusterIP: None)</span>
+        <span class="cm">└─ el pod, por su nombre estable del StatefulSet</span></pre>
+    </div>
+  </div>
+
+  <!-- ══ 7 — STATEFULSET ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">StatefulSet contra <span>Deployment</span></div>
+    <div class="cols">
+      <div class="card accent-green"><h3>Por qué la base no puede ser un Deployment</h3>
+        <ul class="step-list">
+          <li><span class="step-num">1</span><div><strong>Nombre estable.</strong> El pod se llama <code>postgres-0</code> siempre. Un Deployment genera <code>postgres-7f5c64b9fd-x8k2p</code>, distinto en cada recreación: imposible apuntarle.</div></li>
+          <li><span class="step-num">2</span><div><strong>PVC propio</strong> vía <code>volumeClaimTemplates</code>, uno por réplica, no uno compartido.</div></li>
+          <li><span class="step-num">3</span><div><strong>El PVC sobrevive</strong> al borrado del pod. Es el ejercicio 2.</div></li>
+        </ul>
+      </div>
+      <div class="card accent-yellow"><h3>Y por qué el Service es headless</h3>
+        <pre class="sm">spec:
+  clusterIP: <span class="str">None</span>
+  selector:
+    app: postgres</pre>
+        <p class="small" style="margin-top:10px">Un Service normal reparte entre los pods que coincidan. Para una base de datos con estado eso es justo lo que <strong>no</strong> quieres: escribirías en "alguno" de los nodos.</p>
+        <div class="callout info small" style="margin-top:10px">Con <code>clusterIP: None</code> el Service no balancea: solo da DNS por pod. Es un directorio, no un repartidor.</div>
+      </div>
+    </div>
+    <div class="callout warn small" style="margin-top:14px"><strong>Honestidad con el grupo:</strong> PostgreSQL sobre NFS funciona para clase, pero no es lo que harías en producción. Un motor de base de datos quiere almacenamiento de bloque; NFS tiene semánticas de bloqueo y de <code>fsync</code> que bajo carga pueden corromper datos. Dilo cuando aparezca el PVC.</div>
+  </div>
+
+  <!-- ══ 8 — SECCIÓN 3 ══ -->
+  <div class="slide slide-section">
+    <div class="section-num">03</div>
+    <h2>Configuración y <span>secretos</span></h2>
+    <p>Dos objetos que se escriben casi igual y van a lugares opuestos.</p>
+  </div>
+
+  <!-- ══ 9 — CONFIGMAP VS SECRET ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">El mismo YAML, <span>destinos distintos</span></div>
+    <div class="cols">
+      <div class="card accent-blue"><h3>✅ ConfigMap — va en Git</h3>
+        <pre class="sm">kind: ConfigMap
+metadata:
+  name: agencia-config
+data:
+  PGHOST: postgres-0.agencia-db...
+  PGPORT: <span class="str">"5432"</span>
+  PGDATABASE: agencia
+  AGENCIA_NOMBRE: <span class="str">"Playas de México"</span>
+  APP_VERSION: <span class="str">"v1"</span></pre>
+        <p class="small muted" style="margin-top:8px">Nada de esto es sensible. Que se vea en claro en el repositorio es correcto y deseable: es el estado deseado.</p>
+      </div>
+      <div class="card accent-yellow"><h3>🚫 Secret — se crea a mano</h3>
+        <pre class="sm">kubectl create secret generic \
+  agencia-db-secret \
+  --from-literal=PGUSER=agencia_app \
+  --from-literal=PGPASSWORD=<span class="str">"$(openssl rand -base64 18)"</span> \
+  -n agencia</pre>
+        <div class="callout danger small" style="margin-top:8px">Un Secret de Kubernetes es <strong>base64, no cifrado</strong>. Cualquiera que lea el YAML lee la contraseña. Por eso no entra al repositorio.</div>
+      </div>
+    </div>
+    <div class="cols" style="margin-top:16px">
+      <div class="card accent-purple"><h3>El archivo <code>.yaml.example</code></h3>
+        <p class="small">En el lab hay un <code>02-secret.yaml.example</code> de referencia. La extensión es deliberada: así ningún <code>kubectl apply -f k8s/</code> lo alcanza y machaca la credencial real con un placeholder.</p>
+        <p class="small muted" style="margin-top:8px">Es la misma precaución que el Secret de Docker Hub de la clase 4, donde ese error sí ocurrió.</p>
+      </div>
+      <div class="card accent-green"><h3>Y una consecuencia elegante</h3>
+        <p class="small">Argo CD gestiona <code>k8s/</code> con <code>prune: true</code>, pero el Secret no está en Git. ¿Lo borra?</p>
+        <div class="callout success small" style="margin-top:8px">No. <code>prune</code> solo poda los recursos que <strong>Argo CD creó</strong>. Lo que nació fuera de Git le es invisible, para bien y para mal.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ 10 — SECCIÓN 4 ══ -->
+  <div class="slide slide-section">
+    <div class="section-num">04</div>
+    <h2>Las <span>sondas</span></h2>
+    <p>La diferencia entre "el proceso vive" y "puedo atender tráfico" cuesta un incidente cuando se confunde.</p>
+  </div>
+
+  <!-- ══ 11 — READINESS VS LIVENESS ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">readiness consulta la base; <span>liveness no</span></div>
+    <div class="cols">
+      <div class="card accent-green"><h3>readiness → <code>/health</code></h3>
+        <pre class="sm"><span class="cm"># en la API</span>
+@app.get("/health")
+def health():
+    <span class="cm"># SELECT 1 contra PostgreSQL</span>
+    ... 200 si responde
+    ... <span class="str">503</span> si no</pre>
+        <p class="small" style="margin-top:8px">Si la base no contesta, este pod <strong>sale del Service</strong> y deja de recibir tráfico. Sigue vivo, solo no está listo.</p>
+      </div>
+      <div class="card accent-purple"><h3>liveness → <code>/ping</code></h3>
+        <pre class="sm">@app.get("/ping")
+def ping():
+    <span class="cm"># NO toca la base, a propósito</span>
+    return {"estado": "vivo"}</pre>
+        <p class="small" style="margin-top:8px">Responde mientras el proceso de Python esté sano. Nada más.</p>
+      </div>
+    </div>
+    <div class="callout danger" style="margin-top:18px"><strong>El error que esto evita:</strong> si la liveness consultara la base, una caída de la base reiniciaría <em>todos</em> los pods de la API en bucle. Tendrías la base caída <strong>y</strong> la API en <code>CrashLoopBackOff</code>: dos incidentes en lugar de uno, y el segundo tapando al primero en los logs.</div>
+    <div class="callout info small" style="margin-top:12px">Regla para llevarse: <strong>liveness</strong> responde "reiníciame si estoy colgado". <strong>readiness</strong> responde "no me mandes tráfico ahora". Una sonda que consulta dependencias externas nunca debe ser la liveness.</div>
+  </div>
+
+  <!-- ══ 12 — INITCONTAINER ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">El initContainer: la dependencia <span>declarada</span></div>
+    <div class="cols">
+      <div class="card accent-blue"><h3>Qué hace</h3>
+        <pre class="sm">initContainers:
+  - name: espera-db
+    image: postgres:16-alpine
+    command: ["sh","-c","..."]
+    <span class="cm"># until pg_isready; do sleep 2; done</span></pre>
+        <p class="small" style="margin-top:8px">El contenedor de la API no arranca hasta que este termine con éxito. Kubernetes lo garantiza.</p>
+      </div>
+      <div class="card accent-yellow"><h3>Qué pasa sin él</h3>
+        <p class="small">Los pods de la API arrancan antes que la base, fallan al conectar, y pasan el primer minuto en <code>CrashLoopBackOff</code>. Acaba funcionando por reintentos, pero el alumno ya creyó que algo estaba roto.</p>
+        <div class="callout info small" style="margin-top:10px">La diferencia real: con el initContainer la dependencia está <strong>escrita en el manifiesto</strong>. Sin él, depende de la suerte del orden de arranque y de que los reintentos basten.</div>
+      </div>
+    </div>
+    <div class="callout success small" style="margin-top:16px">Míralo en vivo durante la instalación: <code>kubectl get pods -n agencia -w</code>. Primero <code>postgres-0</code>, luego los pods de la API en <code>Init:0/1</code>, y solo cuando la base responde pasan a <code>Running</code>.</div>
+  </div>
+
+  <!-- ══ 13 — SECCIÓN 5 ══ -->
+  <div class="slide slide-section">
+    <div class="section-num">05</div>
+    <h2>Instalación</h2>
+    <p>Cuatro pasos, y cada uno con un dueño distinto: tú, Tekton, Argo CD.</p>
+  </div>
+
+  <!-- ══ 14 — INSTALAR ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">Quién crea <span>qué</span></div>
+    <div class="cols c3">
+      <div class="card accent-yellow"><h3>1 · Tú, a mano</h3>
+        <pre class="sm">kubectl create namespace agencia
+
+kubectl create secret generic \
+  agencia-db-secret \
+  --from-literal=PGUSER=agencia_app \
+  --from-literal=PGPASSWORD=<span class="str">"$(openssl rand -base64 18)"</span> \
+  -n agencia</pre>
+        <p class="small muted">El Secret no está en Git: nada lo crea por ti. Si lo olvidas, el ejercicio 4 te muestra el síntoma.</p>
+      </div>
+      <div class="card accent-purple"><h3>2 · Tekton construye</h3>
+        <pre class="sm"><span class="cm"># los Tasks y el Pipeline, a mano</span>
+kubectl apply \
+  -f tekton/01-task-git-clone.yaml \
+  -f tekton/02-task-build-push.yaml \
+  -f tekton/03-pipeline.yaml
+
+<span class="cm"># create, NO apply: generateName</span>
+kubectl create -f tekton/04-pipelinerun.yaml
+tkn pipelinerun logs --last -f -n tekton-pipelines</pre>
+        <div class="callout warn small" style="margin-top:8px">Anota el digest que imprime Kaniko: lo usa el ejercicio 5.</div>
+      </div>
+      <div class="card accent-green"><h3>3 · Argo CD despliega</h3>
+        <pre class="sm">kubectl apply -f argocd/application.yaml
+
+argocd app get agencia-playas --refresh
+kubectl get pods -n agencia -w</pre>
+        <p class="small muted">Vigila solo <code>k8s/</code>. Lo de <code>tekton/</code> no lo mira: por eso el paso 2 es a mano.</p>
+      </div>
+    </div>
+    <div class="callout info small" style="margin-top:16px">Requisito previo que muerde: el clúster debe tener <strong>una sola</strong> <code>StorageClass</code> marcada <code>default</code>. Con dos, el <code>volumeClaimTemplate</code> del workspace de Tekton y el PVC de Postgres dejan de ser predecibles. <code>kubectl get sc</code> antes de empezar.</div>
+  </div>
+
+  <!-- ══ 15 — SECCIÓN 6 ══ -->
+  <div class="slide slide-section">
+    <div class="section-num">06</div>
+    <h2>Verificación</h2>
+    <p>Que esté arriba no es que esté bien. Cuatro comprobaciones.</p>
+  </div>
+
+  <!-- ══ 16 — VERIFICAR ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">Lo que debes <span>ver</span></div>
+    <div class="cols">
+      <div class="card accent-green"><h3>1 · La API responde y la base también</h3>
+        <pre class="sm">curl -s http://192.168.109.142:31090/health \
+  | python3 -m json.tool</pre>
+        <pre class="sm" style="margin-top:8px">{
+  <span class="str">"estado"</span>: <span class="str">"ok"</span>,
+  <span class="str">"base"</span>: <span class="str">"arriba"</span>,
+  <span class="str">"version"</span>: <span class="str">"v1"</span>
+}</pre>
+        <div class="callout warn small" style="margin-top:8px">Si dice <code>degradado</code> y da 503, el campo <code>error</code> trae el motivo exacto de psycopg. Léelo antes de adivinar.</div>
+      </div>
+      <div class="card accent-blue"><h3>2 · Los doce destinos están</h3>
+        <pre class="sm">curl -s http://192.168.109.142:31090/api/destinos \
+  | python3 -m json.tool | head -20</pre>
+        <p class="small" style="margin-top:8px">Y la portada en el navegador, ordenada por precio: Mazatlán el más barato, Los Cabos el más caro.</p>
+        <pre class="sm" style="margin-top:8px"><span class="cm"># consultar la base directamente</span>
+kubectl -n agencia exec -it postgres-0 -- \
+  psql -U agencia_app -d agencia \
+  -c <span class="str">"SELECT * FROM paquetes_semana;"</span></pre>
+      </div>
+    </div>
+    <div class="cols" style="margin-top:16px">
+      <div class="card accent-purple"><h3>3 · El reparto entre pods</h3>
+        <p class="small">El pie de la portada dice qué pod sirvió la página. Recarga varias veces: debe alternar entre los dos. Si siempre sale el mismo, uno de los dos no está <code>Ready</code>.</p>
+      </div>
+      <div class="card accent-yellow"><h3>4 · Qué imagen corre de verdad</h3>
+        <pre class="sm">kubectl -n agencia get pods -o custom-columns=\
+NODO:.spec.nodeName,IMG:.status.containerStatuses[0].imageID</pre>
+        <div class="callout info small" style="margin-top:8px">Los dos digests deben ser idénticos. Si no, es la clase 6 otra vez.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ 17 — SECCIÓN 7 ══ -->
+  <div class="slide slide-section">
+    <div class="section-num">07</div>
+    <h2>Los cinco <span>ejercicios</span></h2>
+    <p>Romper cada pieza a propósito. Escribe tu predicción antes de aplicar.</p>
+  </div>
+
+  <!-- ══ 18 — EJERCICIOS 1-3 ══ -->
+  <div class="slide slide-content ej-25">
+    <div class="slide-header">Ejercicios 1 a 3 · <span>predice, aplica, explica</span></div>
+    <div class="cols c3">
+      <div class="card accent-red"><h3>1 · Tira la base, no la API</h3>
+        <pre class="sm">kubectl -n agencia scale statefulset \
+  postgres --replicas=0
+kubectl -n agencia get pods
+curl -s -o /dev/null -w <span class="str">"%{http_code}\n"</span> \
+  http://192.168.109.142:31090/health</pre>
+        <div class="callout warn small">❓ ¿Los pods se reinician o solo salen del Service? Mira la columna <code>READY</code>: ¿cuántos de 1? Explica por qué la portada da error pero el pod <strong>no</strong> está en <code>CrashLoopBackOff</code>. Luego regrésala y cronometra el regreso a <code>1/1</code>.</div>
+      </div>
+      <div class="card accent-yellow"><h3>2 · Borra el pod de la base</h3>
+        <pre class="sm">kubectl -n agencia delete pod postgres-0
+kubectl -n agencia get pvc
+kubectl -n agencia exec -it postgres-0 -- \
+  psql -U agencia_app -d agencia \
+  -c <span class="str">"SELECT count(*) FROM destinos;"</span></pre>
+        <div class="callout warn small">❓ ¿Siguen los 12 destinos? ¿Qué objeto sobrevivió y por qué el PVC no se fue con el pod? Compáralo con lo que pasaría si la base fuera un Deployment con <code>emptyDir</code>.</div>
+      </div>
+      <div class="card accent-purple"><h3>3 · Cambia el SQL de arranque</h3>
+        <pre class="sm"><span class="cm"># agrega un destino al ConfigMap</span>
+<span class="cm"># k8s/03-postgres-init-configmap.yaml</span>
+git commit -am <span class="str">"agencia: un destino mas"</span>
+git push
+argocd app get agencia-playas --refresh
+kubectl -n agencia exec -it postgres-0 -- \
+  psql -U agencia_app -d agencia \
+  -c <span class="str">"SELECT count(*) FROM destinos;"</span></pre>
+        <div class="callout danger small">❓ Argo CD dice <code>Synced</code>, el ConfigMap del clúster <strong>sí</strong> tiene el destino nuevo, y la tabla sigue en 12. ¿Por qué? ¿Qué tendrías que borrar para que se aplicara, y por qué eso es inaceptable en producción?</div>
+      </div>
+    </div>
+    <div class="callout info small" style="margin-top:14px">El tercero es el mejor de los cinco: es la puerta de entrada a por qué existen las herramientas de migración de esquema. Postgres solo ejecuta <code>/docker-entrypoint-initdb.d/</code> la <strong>primera</strong> vez que arranca con un directorio de datos vacío. Un ConfigMap declarativo no migra una base que ya tiene datos.</div>
+  </div>
+
+  <!-- ══ 19 — EJERCICIOS 4-5 ══ -->
+  <div class="slide slide-content ej-25">
+    <div class="slide-header">Ejercicios 4 y 5 · <span>credenciales y digest</span></div>
+    <div class="cols">
+      <div class="card accent-red"><h3>4 · Rompe el Secret</h3>
+        <pre class="sm">kubectl -n agencia delete secret agencia-db-secret
+kubectl -n agencia rollout restart deployment agencia-api
+kubectl -n agencia get pods
+kubectl -n agencia describe pod -l app=agencia-api | tail -20</pre>
+        <div class="callout warn small" style="margin-top:8px">❓ ¿En qué estado quedan los pods y cuál es el mensaje exacto? ¿Por qué Argo CD sigue diciendo <code>Synced</code> con la aplicación caída?</div>
+        <div class="callout danger small" style="margin-top:8px">❓ Y la pregunta buena: vuelve a crear el Secret con una contraseña <strong>nueva</strong>. ¿Funciona? Explica por qué no, y dónde quedó guardada la contraseña original.</div>
+      </div>
+      <div class="card accent-green"><h3>5 · Fija el digest</h3>
+        <pre class="sm"><span class="cm"># k8s/06-api-deployment.yaml</span>
+image: guerrero11dan/agencia-playas-api<span class="str">@sha256:...</span></pre>
+        <pre class="sm" style="margin-top:8px">git commit -am <span class="str">"agencia: fijar la API por digest"</span>
+git push
+kubectl -n agencia get pods -o custom-columns=\
+NODO:.spec.nodeName,IMG:.status.containerStatuses[0].imageID</pre>
+        <div class="callout success small" style="margin-top:8px">❓ Ahora vuelve a correr el PipelineRun sobre el mismo tag <code>:v1</code> y mira los pods. ¿Cambió algo? Compara con lo que pasaba <strong>antes</strong> de fijar el digest, en la clase 6.</div>
+        <p class="small muted" style="margin-top:8px">Es el cierre del curso con esta aplicación: lo que corre está firmado por un digest que vino de un build registrado en Git.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ 20 — NOTAS ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">Notas para el <span>instructor</span></div>
+    <div class="cols">
+      <div class="card accent-yellow"><h3>Lo que hay que decir en voz alta</h3>
+        <ul class="step-list">
+          <li><span class="step-num">1</span><div><strong>Postgres sobre NFS no es producción.</strong> Funciona para clase; un motor de base de datos quiere almacenamiento de bloque. Buena puerta para hablar de qué <code>StorageClass</code> merece cada carga.</div></li>
+          <li><span class="step-num">2</span><div><strong><code>PGDATA</code> apunta a un subdirectorio</strong> (<code>…/data/pgdata</code>) a propósito: en la raíz del montaje NFS, Postgres se niega a arrancar porque el directorio no está vacío.</div></li>
+          <li><span class="step-num">3</span><div><strong>El Dockerfile usa <code>python:3.12-slim</code>, no alpine.</strong> Las ruedas binarias de <code>psycopg</code> son manylinux; en musl el build de Kaniko fallaría sin compilador. La imagen base no es un detalle estético.</div></li>
+        </ul>
+      </div>
+      <div class="card accent-blue"><h3>Puertos y limpieza</h3>
+        <pre class="sm"><span class="cm"># este lab</span>
+31090  agencia-api
+<span class="cm"># clase 4, conviven sin pisarse</span>
+31080  page-demo
+30443  Argo CD
+30931  Tekton Dashboard</pre>
+        <pre class="sm" style="margin-top:10px">kubectl delete -f argocd/application.yaml
+kubectl delete namespace agencia
+kubectl -n tekton-pipelines delete \
+  task agencia-git-clone agencia-build-push
+kubectl -n tekton-pipelines delete pipeline agencia-build</pre>
+        <div class="callout warn small" style="margin-top:8px">El <code>delete namespace</code> se lleva los PVC, así que los datos se van. Es lo que quieres entre grupos.</div>
+      </div>
+    </div>
+    <div class="callout info small" style="margin-top:14px">Borra la Application <strong>antes</strong> del namespace. Si borras el namespace primero, Argo CD lo vuelve a crear por <code>CreateNamespace=true</code> y acabas persiguiéndote la cola.</div>
+  </div>
+
+  <div class="slide slide-close" style="background: radial-gradient(ellipse at 50% 40%, #0e2a2a 0%, var(--bg) 70%);">
+    <div class="close-icon">🏝️</div>
+    <h2>Doce playas, <span>un ciclo completo</span></h2>
+    <p class="subtitle">Git como fuente de verdad, Tekton construyendo, Argo CD reconciliando, un Secret que nunca entró al repositorio y un PVC que sobrevive a sus pods. Todo el curso en una aplicación.</p>
+    <div class="cols" style="margin-top:26px;max-width:860px">
+      <div class="card accent-green"><h3>Lo que queda corriendo</h3>
+        <p class="small">La agencia en <code>:31090</code>, PostgreSQL con sus 12 destinos en un PVC de <code>nfs-csi</code>, y el pipeline <code>agencia-build</code> listo para la siguiente versión.</p>
+      </div>
+      <div class="card accent-purple"><h3>Para el proyecto final</h3>
+        <p class="small">Tu propia aplicación con base de datos, construida por Tekton, desplegada por Argo CD desde un commit, con métricas, logs, trazas y la red cerrada.</p>
+      </div>
+    </div>
+    <p class="small" style="margin-top:22px"><span class="kbd">←</span> <span class="kbd">→</span> navegar · <span class="kbd">Home</span> inicio · <span class="kbd">End</span> final</p>
+  </div>
+
+</div><!-- /deck -->
+
+<nav class="nav">
+  <button onclick="prev()">← Prev</button>
+  <span id="counter">1 / 19</span>
+  <button onclick="next()">Next →</button>
+  <a class="navlink" href="index.html" title="Índice del bootcamp">🏠 Inicio</a>
+  <a class="navlink" href="evaluacion/examen-modulo1.html" target="_blank" rel="noopener" title="Examen práctico del Módulo 1">📝 Examen</a>
+  <a class="navlink alt" href="evaluacion/resultados.html" target="_blank" rel="noopener" title="Resultados del examen del Módulo 1">📊 Resultados</a>
+  <span style="margin-left:8px; font-size:11px; opacity:.5">← → o espace</span>
+</nav>
+
+<script>
+  const slides = document.querySelectorAll('.slide');
+  let cur = 0;
+
+  function show(n) {
+    slides[cur].classList.remove('active');
+    cur = Math.max(0, Math.min(n, slides.length - 1));
+    slides[cur].classList.add('active');
+    document.getElementById('counter').textContent = (cur + 1) + ' / ' + slides.length;
+    document.getElementById('progress').style.width = ((cur + 1) / slides.length * 100) + '%';
+  }
+
+  function next() { show(cur + 1); }
+  function prev() { show(cur - 1); }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'ArrowDown') { e.preventDefault(); next(); }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); prev(); }
+    if (e.key === 'Home') show(0);
+    if (e.key === 'End') show(slides.length - 1);
+  });
+
+  // Touch swipe
+  let tx = 0;
+  document.addEventListener('touchstart', e => { tx = e.touches[0].clientX; });
+  document.addEventListener('touchend', e => {
+    const dx = e.changedTouches[0].clientX - tx;
+    if (Math.abs(dx) > 50) dx < 0 ? next() : prev();
+  });
+
+  show(0);
+</script>
+</body>
+</html>
