@@ -1,0 +1,1703 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Clase 2 — Almacenamiento Persistente en Kubernetes</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --border: #30363d;
+    --accent: #238636;
+    --accent2: #1f6feb;
+    --accent3: #a371f7;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --yellow: #d29922;
+    --red: #da3633;
+    --cyan: #39c5cf;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* ── SLIDE CONTAINER ── */
+  .deck { width: 100vw; height: 100vh; position: relative; }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 48px 64px;
+    opacity: 0;
+    transition: opacity .35s ease;
+  }
+  .slide.active { display: flex; opacity: 1; }
+
+  /* ── NAVIGATION ── */
+  .nav {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: rgba(22,27,34,.9);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 8px 20px;
+    font-size: 13px;
+    color: var(--muted);
+    backdrop-filter: blur(8px);
+    z-index: 100;
+  }
+  .nav button {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 4px 14px;
+    cursor: pointer;
+    font-size: 14px;
+    transition: background .2s;
+  }
+  .nav button:hover { background: var(--accent2); border-color: var(--accent2); }
+
+  .progress {
+    position: fixed;
+    top: 0; left: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--accent2), var(--accent3));
+    transition: width .3s ease;
+    z-index: 200;
+  }
+
+  /* ── SLIDE TYPES ── */
+
+  /* COVER */
+  .slide-cover { background: radial-gradient(ellipse at 60% 40%, #0e2a4d 0%, var(--bg) 70%); }
+  .slide-cover .eyebrow {
+    font-size: 13px; letter-spacing: .12em; text-transform: uppercase;
+    color: var(--accent2); margin-bottom: 16px; font-weight: 600;
+  }
+  .slide-cover h1 {
+    font-size: clamp(32px, 5vw, 58px);
+    font-weight: 800;
+    line-height: 1.1;
+    text-align: center;
+    margin-bottom: 20px;
+  }
+  .slide-cover h1 span { color: var(--accent2); }
+  .slide-cover .subtitle {
+    font-size: 18px; color: var(--muted); text-align: center; max-width: 640px;
+  }
+  .slide-cover .tags { display: flex; gap: 10px; margin-top: 32px; flex-wrap: wrap; justify-content: center; }
+  .tag {
+    background: rgba(31,111,235,.15);
+    border: 1px solid rgba(31,111,235,.4);
+    color: var(--accent2);
+    padding: 4px 14px; border-radius: 999px; font-size: 13px;
+  }
+  .tag.green { background: rgba(35,134,54,.15); border-color: rgba(35,134,54,.4); color: var(--accent); }
+  .tag.purple { background: rgba(163,113,247,.15); border-color: rgba(163,113,247,.4); color: var(--accent3); }
+  .tag.yellow { background: rgba(210,153,34,.15); border-color: rgba(210,153,34,.4); color: var(--yellow); }
+
+  /* SECTION DIVIDER */
+  .slide-section {
+    background: linear-gradient(135deg, #0e1e3d 0%, var(--bg) 100%);
+    text-align: center;
+  }
+  .slide-section .section-num {
+    font-size: 80px; font-weight: 900; line-height: 1;
+    background: linear-gradient(135deg, var(--accent2), var(--accent3));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    margin-bottom: 12px;
+  }
+  .slide-section h2 { font-size: clamp(28px, 4vw, 48px); font-weight: 800; margin-bottom: 12px; }
+  .slide-section p { color: var(--muted); font-size: 18px; }
+
+  /* CONTENT */
+  .slide-content { align-items: flex-start; }
+  .slide-content .slide-header {
+    font-size: clamp(22px, 3vw, 36px); font-weight: 700;
+    margin-bottom: 32px; width: 100%;
+    border-bottom: 2px solid var(--border);
+    padding-bottom: 16px;
+  }
+  .slide-content .slide-header span { color: var(--accent2); }
+
+  /* TWO COLUMNS */
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; width: 100%; }
+  .cols.c3 { grid-template-columns: 1fr 1fr 1fr; }
+
+  /* CARDS */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+  }
+  .card h3 { font-size: 16px; font-weight: 700; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+  .card p, .card li { font-size: 15px; color: var(--muted); line-height: 1.7; }
+  .card ul { padding-left: 18px; }
+  .card.accent-blue { border-top: 3px solid var(--accent2); }
+  .card.accent-green { border-top: 3px solid var(--accent); }
+  .card.accent-purple { border-top: 3px solid var(--accent3); }
+  .card.accent-yellow { border-top: 3px solid var(--yellow); }
+
+  /* LIST */
+  .step-list { list-style: none; width: 100%; }
+  .step-list li {
+    display: flex; align-items: flex-start; gap: 16px;
+    padding: 14px 0; border-bottom: 1px solid var(--border);
+    font-size: 16px; line-height: 1.5;
+  }
+  .step-list li:last-child { border: none; }
+  .step-num {
+    min-width: 32px; height: 32px;
+    background: var(--accent2); border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700; color: #fff;
+    flex-shrink: 0;
+  }
+  .step-num.green { background: var(--accent); }
+  .step-num.purple { background: var(--accent3); }
+
+  /* CODE */
+  pre {
+    background: #010409;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 24px;
+    font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+    font-size: 14px;
+    line-height: 1.7;
+    overflow-x: auto;
+    width: 100%;
+    color: #e6edf3;
+  }
+  .kw { color: #ff7b72; }
+  .str { color: #a5d6ff; }
+  .cm { color: var(--muted); font-style: italic; }
+  .hi { color: var(--accent); font-weight: 600; }
+  .hi2 { color: var(--accent2); font-weight: 600; }
+  .hi3 { color: var(--accent3); }
+
+  /* FLOW DIAGRAM */
+  .flow {
+    display: flex; align-items: center; gap: 0;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px 24px; width: 100%;
+    flex-wrap: wrap; justify-content: center;
+  }
+  .flow-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 18px;
+    text-align: center;
+    font-size: 14px; font-weight: 600;
+    min-width: 110px;
+  }
+  .flow-box .icon { font-size: 22px; display: block; margin-bottom: 4px; }
+  .flow-box.blue { border-color: var(--accent2); color: var(--accent2); }
+  .flow-box.green { border-color: var(--accent); color: var(--accent); }
+  .flow-box.purple { border-color: var(--accent3); color: var(--accent3); }
+  .flow-box.yellow { border-color: var(--yellow); color: var(--yellow); }
+  .flow-arrow { color: var(--muted); font-size: 22px; margin: 0 4px; }
+
+  /* BADGE */
+  .badge {
+    display: inline-block; padding: 3px 12px; border-radius: 999px;
+    font-size: 12px; font-weight: 700;
+  }
+  .badge.blue { background: rgba(31,111,235,.2); color: var(--accent2); border: 1px solid rgba(31,111,235,.4); }
+  .badge.green { background: rgba(35,134,54,.2); color: var(--accent); border: 1px solid rgba(35,134,54,.4); }
+  .badge.red { background: rgba(218,54,51,.2); color: var(--red); border: 1px solid rgba(218,54,51,.4); }
+
+  /* CALLOUT */
+  .callout {
+    width: 100%;
+    border-radius: 10px;
+    padding: 16px 20px;
+    font-size: 15px;
+    line-height: 1.6;
+    margin: 8px 0;
+  }
+  .callout.info { background: rgba(31,111,235,.1); border-left: 4px solid var(--accent2); }
+  .callout.warn { background: rgba(210,153,34,.1); border-left: 4px solid var(--yellow); }
+  .callout.success { background: rgba(35,134,54,.1); border-left: 4px solid var(--accent); }
+  .callout.danger { background: rgba(218,54,51,.1); border-left: 4px solid var(--red); }
+  .callout strong { font-weight: 700; }
+
+  /* BIG QUESTION */
+  .big-q {
+    font-size: clamp(22px, 3.5vw, 42px);
+    font-weight: 800;
+    text-align: center;
+    color: var(--accent2);
+    line-height: 1.3;
+    max-width: 800px;
+    margin-bottom: 24px;
+  }
+
+  /* DEMO SLIDE */
+  .slide-demo { background: radial-gradient(ellipse at 30% 70%, #0e2a1a 0%, var(--bg) 70%); }
+  .demo-label {
+    font-size: 13px; letter-spacing: .15em; text-transform: uppercase;
+    color: var(--accent); font-weight: 700; margin-bottom: 16px;
+  }
+  .demo-title { font-size: clamp(28px, 4vw, 48px); font-weight: 800; margin-bottom: 24px; text-align: center; }
+
+  /* TABLE */
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th { background: var(--surface); color: var(--muted); font-weight: 600;
+       text-align: left; padding: 10px 16px; border-bottom: 2px solid var(--border); }
+  td { padding: 12px 16px; border-bottom: 1px solid var(--border); }
+  tr:last-child td { border: none; }
+  tr:hover td { background: rgba(255,255,255,.02); }
+
+  /* CLOSE SLIDE */
+  .slide-close { text-align: center; }
+  .close-icon { font-size: 64px; margin-bottom: 16px; }
+  .slide-close h2 { font-size: 36px; font-weight: 800; margin-bottom: 12px; }
+
+  /* KEYBOARD HINT */
+  .kbd {
+    display: inline-block;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 7px;
+    font-size: 12px;
+    font-family: monospace;
+  }
+
+  /* ── EXTRAS (igual que Clase 1) ── */
+  code { font-family: 'Cascadia Code','Fira Code','Consolas',monospace; background: rgba(110,118,129,.2); padding: 1px 6px; border-radius: 4px; font-size: .9em; }
+  pre code { background: none; padding: 0; font-size: inherit; }
+  pre.sm { font-size: 13px; line-height: 1.6; padding: 14px 18px; }
+  .lab-chip { display:inline-block; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--cyan); border:1px solid rgba(57,197,207,.4); background:rgba(57,197,207,.1); padding:2px 10px; border-radius:999px; margin-left:10px; vertical-align:middle; font-weight:600; }
+  .stack { display:flex; flex-direction:column; gap:14px; width:100%; }
+  .card pre { margin-top: 10px; }
+  .card.accent-red { border-top: 3px solid var(--red); }
+  .card.accent-cyan { border-top: 3px solid var(--cyan); }
+  .flow-box.red { border-color: var(--red); color: var(--red); }
+  .flow-box.cyan { border-color: var(--cyan); color: var(--cyan); }
+  .flow-box small { display:block; font-size:11px; font-weight:400; color:var(--muted); margin-top:2px; }
+  .slide-fail { background: radial-gradient(ellipse at 70% 30%, #3a1212 0%, var(--bg) 70%); }
+  .fail-label { font-size: 13px; letter-spacing: .15em; text-transform: uppercase; color: var(--red); font-weight: 700; margin-bottom: 16px; }
+  .ns-box { border:2px dashed var(--accent3); border-radius:14px; padding:18px 20px 20px; width:100%; position:relative; }
+  .ns-box .ns-title { position:absolute; top:-12px; left:18px; background:var(--bg); padding:0 10px; color:var(--accent3); font-weight:700; font-size:14px; }
+  .row { display:flex; gap:14px; align-items:stretch; justify-content:center; flex-wrap:wrap; }
+  .pod-mini { border:1px solid var(--accent); color:var(--accent); border-radius:8px; padding:8px 12px; font-size:13px; font-weight:600; background:rgba(35,134,54,.08); }
+  td code, li code, p code { white-space: nowrap; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+
+  /* ── Botones de evaluación en la barra ── */
+  .nav a.navlink {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 4px 12px;
+    font-size: 13px;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background .2s, border-color .2s;
+  }
+  .nav a.navlink:hover { background: var(--accent); border-color: var(--accent); }
+  .nav a.navlink.alt:hover { background: var(--accent3, var(--accent2)); border-color: var(--accent3, var(--accent2)); }
+  /* EVAL-CSS-INICIO */
+  /* ── Botones de evaluación en la barra ── */
+  .nav a.navlink {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 4px 12px;
+    font-size: 13px;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background .2s, border-color .2s;
+  }
+  .nav a.navlink:hover { background: var(--accent); border-color: var(--accent); }
+  .nav a.navlink.alt:hover { background: var(--accent3, var(--accent2)); border-color: var(--accent3, var(--accent2)); }
+
+  /* ── Diapositivas de práctica y ejercicios (2.5 h) ── */
+  .plan-25 table, .plan-25 .tbl { table-layout: fixed; width: 100%; }
+  .plan-25 table th, .plan-25 table td { overflow-wrap: anywhere; }
+  .plan-25 table td:first-child, .plan-25 table th:first-child { width: 76px; }
+  .plan-25 table td:nth-child(2) { width: 24%; }
+  .plan-25 .tbl td:nth-child(3), .plan-25 .tbl th:nth-child(3) { width: 74px; }
+  .plan-25 code { white-space: normal; overflow-wrap: anywhere; }
+  .ej-25 .cols, .ej-25 .g2, .ej-25 .col { min-width: 0; gap: 16px; }
+  .ej-25 .card { min-width: 0; padding: 16px 18px; }
+  .ej-25 .card h3 { font-size: 15px; margin-bottom: 8px; }
+  .ej-25 pre { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere;
+    font-size: 12px; line-height: 1.5; padding: 10px 12px; }
+  .ej-25 .callout, .ej-25 .note { padding: 8px 12px; }
+  /* EVAL-CSS-FIN */
+</style>
+</head>
+<body>
+
+<div class="progress" id="progress"></div>
+
+<div class="deck" id="deck">
+
+  <!-- ══ PORTADA ══ -->
+  <div class="slide slide-cover active">
+    <div class="eyebrow">DevOps 2026 · Kubernetes · Clase 2</div>
+    <h1>Almacenamiento <span>Persistente</span></h1>
+    <p class="subtitle">De un Pod que lo olvida todo a una base de datos que sobrevive a los reinicios — volúmenes, PV/PVC, aprovisionamiento dinámico en NFS, StatefulSet y DaemonSet.</p>
+    <div class="tags">
+      <span class="tag yellow">emptyDir</span>
+      <span class="tag yellow">hostPath</span>
+      <span class="tag">PV · PVC</span>
+      <span class="tag purple">StorageClass</span>
+      <span class="tag purple">NFS CSI Driver</span>
+      <span class="tag green">StatefulSet</span>
+      <span class="tag green">DaemonSet</span>
+    </div>
+  </div>
+
+  <!-- ══ AGENDA ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">Ruta de la <span>clase</span></div>
+    <table>
+      <tr><th>Lab</th><th>Tema</th><th>Pregunta que responde</th><th>Namespace</th></tr>
+      <tr><td><span class="badge green">00</span></td><td><strong>Servidor NFS</strong></td><td class="muted">¿Dónde van a vivir físicamente los datos de la clase?</td><td class="muted">—</td></tr>
+      <tr><td><span class="badge blue">09</span></td><td><strong>Storage intro</strong></td><td class="muted">¿Qué volúmenes simples existen y qué sobrevive a qué?</td><td><code>bootcamp</code></td></tr>
+      <tr><td><span class="badge blue">10</span></td><td><strong>PV y PVC</strong></td><td class="muted">¿Cómo pido disco sin saber dónde está el disco?</td><td><code>bootcamp</code></td></tr>
+      <tr><td><span class="badge blue">11</span></td><td><strong>StorageClass + NFS CSI</strong></td><td class="muted">¿Y si nadie quiere crear PVs a mano?</td><td><code>bootcamp</code></td></tr>
+      <tr><td><span class="badge blue">12</span></td><td><strong>StatefulSet</strong></td><td class="muted">¿Cómo corro una base de datos con identidad y disco propios?</td><td><code>bootcamp</code></td></tr>
+      <tr><td><span class="badge blue">13</span></td><td><strong>DaemonSet</strong></td><td class="muted">¿Cómo pongo un agente en <em>todos</em> los nodos?</td><td><code>bootcamp</code></td></tr>
+      <tr><td><span class="badge green">14</span></td><td><strong>Ejercicio integrador</strong></td><td class="muted">Frontend + PostgreSQL con storage NFS dinámico</td><td><code>clase2</code></td></tr>
+    </table>
+  </div>
+
+  <!-- ══ EL MAPA ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">El mapa: la jerarquía del <span>storage</span></div>
+    <div class="flow">
+      <div class="flow-box green"><span class="icon">🧱</span>Pod<small>monta el PVC como volumen</small></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box blue"><span class="icon">📝</span>PVC<small>Lab 10 · "necesito 1Gi"</small></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box cyan"><span class="icon">💽</span>PV<small>Lab 10 · el disco real</small></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box yellow"><span class="icon">🗄️</span>Servidor NFS<small>192.168.109.210<br>/srv/nfs/k8s</small></div>
+    </div>
+    <div class="cols c3" style="margin-top:16px">
+      <div class="card accent-purple"><h3>⚙️ StorageClass <span class="lab-chip">Lab 11</span></h3><p>Define <strong>cómo</strong> aprovisionar. Con <code>nfs-csi</code>, el PV y el subdirectorio NFS se crean solos al pedir un PVC.</p></div>
+      <div class="card accent-green"><h3>🐘 StatefulSet <span class="lab-chip">Lab 12</span></h3><p>Pods con nombre fijo (<code>postgres-0</code>) y <strong>un PVC por Pod</strong>. El hogar natural de una base de datos.</p></div>
+      <div class="card accent-yellow"><h3>🛰️ DaemonSet <span class="lab-chip">Lab 13</span></h3><p><strong>Un Pod por nodo</strong>. Así corren los agentes de logs, monitoreo… y el propio driver CSI.</p></div>
+    </div>
+    <div class="callout info" style="margin-top:16px">En el <strong>Lab 14</strong> lo juntamos con la Clase 1: ConfigMap + Secret + Deployment + Service + StatefulSet con disco NFS dinámico.</div>
+  </div>
+
+  <!-- ══ EN PALABRAS SIMPLES ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">¿Para qué sirve cada cosa? <span>En palabras simples</span></div>
+    <div class="callout info" style="margin-bottom:14px">🏢 Seguimos en el <strong>edificio de oficinas</strong> de la Clase 1. Hoy toca hablar de <strong>dónde se guardan las cosas</strong>.</div>
+    <div class="cols" style="grid-template-columns:1fr 1fr 1fr 1fr; gap:14px">
+      <div class="card accent-yellow"><h3>🧽 emptyDir</h3><p><strong>El pizarrón de la oficina.</strong> Todos los de la oficina lo usan; cuando la oficina se desmonta, se borra.</p></div>
+      <div class="card accent-red"><h3>🗃️ hostPath</h3><p><strong>El archivero de la torre</strong> (el nodo). Lo que dejas ahí se queda… en esa torre. Si te mudan a otra, ya no lo ves.</p></div>
+      <div class="card accent-cyan"><h3>💽 PV</h3><p><strong>Una bodega real</strong> en el sótano. La consigue el administrador del edificio.</p></div>
+      <div class="card accent-blue"><h3>📝 PVC</h3><p><strong>El formulario</strong> "necesito 1 m² de bodega". No te importa cuál ni dónde está.</p></div>
+      <div class="card accent-purple"><h3>⚙️ StorageClass</h3><p><strong>La ventanilla automática</strong>: entregas el formulario y te construyen la bodega al momento.</p></div>
+      <div class="card accent-purple"><h3>🔌 CSI Driver</h3><p><strong>El contratista</strong> al que llama la ventanilla. Cada proveedor (NFS, EBS, Ceph) trae el suyo.</p></div>
+      <div class="card accent-green"><h3>🐘 StatefulSet</h3><p><strong>Empleados con puesto numerado y locker propio.</strong> Si el del puesto 0 falta, su reemplazo ocupa el puesto 0 y abre el mismo locker.</p></div>
+      <div class="card accent-yellow"><h3>🛰️ DaemonSet</h3><p><strong>Un vigilante en cada torre.</strong> Torre nueva, vigilante nuevo — sin que nadie lo pida.</p></div>
+    </div>
+  </div>
+
+  <!-- ══════════ 00 — SERVIDOR NFS ══════════ -->
+  <div class="slide slide-section">
+    <div class="section-num">00</div>
+    <h2>Servidor NFS</h2>
+    <p>El disco compartido que usará el NFS CSI Driver durante toda la clase</p>
+  </div>
+
+  <div class="slide slide-content">
+    <div class="slide-header">Antes del cluster: <span>¿dónde viven los datos?</span></div>
+    <div class="flow">
+      <div class="flow-box yellow"><span class="icon">🗄️</span>Servidor NFS<small>192.168.109.210<br>exporta /srv/nfs/k8s</small></div>
+      <div class="flow-arrow">←</div>
+      <div class="flow-box blue"><span class="icon">🖥️</span>Nodos del cluster<small>montan con nfs-utils<br>red 192.168.109.0/24</small></div>
+      <div class="flow-arrow">←</div>
+      <div class="flow-box purple"><span class="icon">🔌</span>NFS CSI Driver<small>crea un subdirectorio<br>por cada PVC</small></div>
+      <div class="flow-arrow">←</div>
+      <div class="flow-box green"><span class="icon">🧱</span>Pods<small>ven una carpeta normal<br>(/datos, /var/lib/postgresql)</small></div>
+    </div>
+    <div class="cols c3" style="margin-top:16px">
+      <div class="card accent-yellow"><h3>📡 ¿Qué es NFS?</h3><p><strong>Network File System</strong>: un servidor comparte ("exporta") un directorio y otras máquinas lo montan por red como si fuera local.</p></div>
+      <div class="card accent-blue"><h3>🎯 ¿Por qué NFS en la clase?</h3><ul>
+        <li>Varios nodos leen y escriben a la vez (<strong>RWX</strong>)</li>
+        <li>Los datos viven <strong>fuera</strong> del cluster</li>
+        <li>Se monta en bare metal en minutos, sin nube</li>
+      </ul></div>
+      <div class="card accent-green"><h3>🪜 Lo que haremos</h3><ul>
+        <li>Instalar y exportar <code>/srv/nfs/k8s</code></li>
+        <li>Probar el montaje desde el master</li>
+        <li>Usarlo en el PV (Lab 10) y en la StorageClass (Lab 11)</li>
+      </ul></div>
+    </div>
+    <div class="callout info" style="margin-top:16px">Todo lo que guardemos hoy — <code>historia.txt</code>, los PVC dinámicos, los datos de PostgreSQL — termina en <strong>ese</strong> directorio.</div>
+  </div>
+
+  <div class="slide slide-demo">
+    <div class="demo-label">▶ Demo en vivo · en el servidor NFS (192.168.109.210)</div>
+    <div class="demo-title" style="margin-bottom:16px">Crear el servidor NFS</div>
+    <div class="cols" style="max-width:1180px">
+      <pre class="sm"><span class="cm"># 1. Paquete (Rocky Linux 9)</span>
+dnf install -y nfs-utils
+<span class="cm"># 2. Directorio que se va a compartir</span>
+mkdir -p /srv/nfs/k8s
+chmod 777 /srv/nfs/k8s
+<span class="cm"># 3. Declarar el export</span>
+OPTS="rw,async,no_subtree_check,no_root_squash,no_wdelay"
+echo "/srv/nfs/k8s 192.168.109.0/24($OPTS)" &gt;&gt; /etc/exports
+<span class="cm"># 4. Arrancar el servicio y publicar</span>
+systemctl enable --now nfs-server
+exportfs -rav
+<span class="cm"># 5. Abrir el firewall</span>
+firewall-cmd --permanent --add-service=nfs \
+  --add-service=rpc-bind --add-service=mountd
+firewall-cmd --reload</pre>
+      <table style="font-size:13px">
+        <tr><th>Opción</th><th>Qué hace</th></tr>
+        <tr><td><code>192.168.109.0/24</code></td><td class="muted">Solo la red del cluster puede montar</td></tr>
+        <tr><td><code>rw</code></td><td class="muted">Lectura y escritura</td></tr>
+        <tr><td><code>async</code></td><td class="muted">Responde antes de escribir a disco: rápido para el lab; en producción, <code>sync</code></td></tr>
+        <tr><td><code>no_subtree_check</code></td><td class="muted">Sin verificación de subárbol: más fiable al usar subdirectorios</td></tr>
+        <tr><td><code>no_root_squash</code></td><td class="muted"><strong style="color:var(--text)">Clave:</strong> root del cliente sigue siendo root. El driver crea y borra subdirectorios y PostgreSQL hace <code>chown</code></td></tr>
+        <tr><td><code>no_wdelay</code></td><td class="muted">No agrupa escrituras (con <code>async</code> no cambia nada)</td></tr>
+      </table>
+    </div>
+    <pre class="sm" style="max-width:1180px; margin-top:12px"><span class="cm"># /etc/exports</span>
+<span class="hi">/srv/nfs/k8s         192.168.109.0/24(rw,async,no_subtree_check,no_root_squash,no_wdelay)</span></pre>
+  </div>
+
+  <div class="slide slide-demo">
+    <div class="demo-label">▶ Demo en vivo · validar desde el cluster</div>
+    <div class="demo-title">¿Los nodos pueden montarlo?</div>
+    <div class="cols" style="max-width:1180px">
+      <pre class="sm"><span class="cm"># En master01 — cliente NFS en TODOS los nodos</span>
+ansible all \
+  -i /root/kubernetes/ansible-k8s/inventory/hosts.ini \
+  -m shell -a "dnf install -y nfs-utils" --become
+
+<span class="cm"># ¿Se ve el export?</span>
+showmount -e 192.168.109.210
+<span class="hi">Export list for 192.168.109.210:
+/srv/nfs/k8s 192.168.109.0/24</span>
+
+<span class="cm"># Prueba real: montar, escribir y borrar como root</span>
+mount -t nfs -o nfsvers=4.1 \
+  192.168.109.210:/srv/nfs/k8s /mnt
+touch /mnt/prueba.txt &amp;&amp; ls -l /mnt/prueba.txt
+rm /mnt/prueba.txt &amp;&amp; umount /mnt</pre>
+      <div class="stack">
+        <pre class="sm"><span class="cm"># En el servidor NFS</span>
+exportfs -v
+systemctl is-active nfs-server    <span class="cm"># active</span></pre>
+        <div class="card accent-green"><h3>✅ Qué esperar</h3><ul>
+          <li><code>showmount</code> lista <code>/srv/nfs/k8s</code> para <code>192.168.109.0/24</code></li>
+          <li><code>prueba.txt</code> se crea con dueño <code>root</code> (efecto de <code>no_root_squash</code>)</li>
+          <li>Usamos <code>nfsvers=4.1</code>: la misma opción del PV y de la StorageClass</li>
+        </ul></div>
+        <div class="callout warn small"><strong>Si falla:</strong> <code>showmount</code> se cuelga → firewall del servidor · <em>access denied</em> → la red o la ruta no coinciden con <code>/etc/exports</code> · <em>Permission denied</em> al escribir → falta <code>no_root_squash</code> o el <code>chmod</code>.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide slide-content">
+    <div class="slide-header" style="margin-bottom:20px">Una sola fuente de verdad: <span>lo que debe coincidir</span></div>
+    <table style="font-size:13px">
+      <tr><th>Dato</th><th>Servidor NFS</th><th>PV estático <span class="lab-chip">10-pv-pvc/01-pv-nfs.yaml</span></th><th>StorageClass <span class="lab-chip">11-…/01-storageclass-nfs.yaml</span></th></tr>
+      <tr><td><strong>Servidor</strong></td><td><code>192.168.109.210</code></td><td><code>nfs.server</code></td><td><code>parameters.server</code></td></tr>
+      <tr><td><strong>Ruta</strong></td><td><code>/srv/nfs/k8s</code></td><td><code>nfs.path: /srv/nfs/k8s</code></td><td><code>parameters.share: /srv/nfs/k8s</code><br><span class="muted">+ <code>subDir</code>: namespace/nombre-del-pvc</span></td></tr>
+      <tr><td><strong>Versión</strong></td><td>NFS v4.1 activo</td><td><code>mountOptions: nfsvers=4.1</code></td><td><code>mountOptions: nfsvers=4.1</code></td></tr>
+      <tr><td><strong>Permisos</strong></td><td><code>rw</code> + <code>no_root_squash</code></td><td class="muted">Los Pods escriben como root</td><td class="muted">El driver crea/borra subdirectorios (<code>reclaimPolicy: Delete</code>)</td></tr>
+      <tr><td><strong>Red</strong></td><td><code>192.168.109.0/24</code></td><td class="muted" colspan="2">Monta el <strong>nodo</strong> donde corre el Pod → todos los nodos necesitan <code>nfs-utils</code> y estar en esa red</td></tr>
+    </table>
+    <div class="cols c3" style="margin-top:14px">
+      <div class="card accent-blue"><h3>📝 PVC estático <span class="lab-chip">Lab 10</span></h3><p><code>storageClassName: ""</code> y <code>selector clase: bootcamp</code> ↔ los labels y la clase vacía del PV.</p></div>
+      <div class="card accent-purple"><h3>📝 PVC dinámico <span class="lab-chip">Lab 11</span></h3><p><code>storageClassName: nfs-csi</code> ↔ <code>metadata.name</code> de la StorageClass.</p></div>
+      <div class="card accent-yellow"><h3>🔌 Driver CSI <span class="lab-chip">Lab 11</span></h3><p>Chart <code>v4.9.0</code> en <code>kube-system</code>; registra <code>nfs.csi.k8s.io</code> ↔ <code>provisioner</code> de la StorageClass.</p></div>
+    </div>
+    <div class="callout danger small" style="margin-top:12px"><strong>Si la ruta no coincide con el export:</strong> con PV estático el PVC queda <code>Bound</code> pero el Pod se atasca en <code>ContainerCreating</code>; con StorageClass el PVC se queda en <code>Pending</code>.</div>
+  </div>
+
+  <!-- ══ PREPARACIÓN ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">Antes de empezar: <span>preparar el cluster</span></div>
+    <div class="cols">
+      <pre class="sm"><span class="cm"># En master01 — bajar los labs y fijar el namespace</span>
+cd /root/kubernetes && git pull
+cd k8s-labs
+kubectl create namespace bootcamp
+kubectl config set-context --current --namespace=bootcamp
+
+<span class="cm"># ¿El cluster está sano?</span>
+kubectl get nodes
+
+<span class="cm"># ¿El servidor NFS de la sección 00 responde?</span>
+showmount -e 192.168.109.210
+<span class="hi">/srv/nfs/k8s 192.168.109.0/24</span></pre>
+      <div class="stack">
+        <div class="card accent-green"><h3>✅ Qué esperar</h3><ul>
+          <li>Todos los nodos en <code>Ready</code></li>
+          <li><code>showmount</code> lista el export <code>/srv/nfs/k8s</code></li>
+          <li>Namespace activo: <code>bootcamp</code></li>
+        </ul></div>
+        <div class="card accent-yellow"><h3>📌 Requisitos de la clase</h3><ul>
+          <li>Clase 1 completada</li>
+          <li>Internet para descargar el NFS CSI Driver (Helm)</li>
+          <li>Labs 11–14 necesitan el driver y la StorageClass <code>nfs-csi</code></li>
+        </ul></div>
+        <p class="muted small">Todo se ejecuta <strong>desde el master</strong>. Las rutas de los comandos son relativas a <code>k8s-labs/</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ EL PROBLEMA ══ -->
+  <div class="slide slide-fail">
+    <div class="fail-label">💥 Falla en vivo · el punto de partida</div>
+    <div class="demo-title">"¿Y si ese Pod fuera una base de datos?"</div>
+    <div class="cols" style="max-width:1100px">
+      <pre class="sm"><span class="cm"># 1. Un Pod escribe un dato importante</span>
+kubectl run pod-efimero --image=busybox:1.36 --command -- \
+  sh -c "echo 'dato importante' > /tmp/datos.txt && sleep 3600"
+kubectl exec pod-efimero -- cat /tmp/datos.txt
+<span class="hi">dato importante</span>
+
+<span class="cm"># 2. El Pod muere y lo recreamos</span>
+kubectl delete pod pod-efimero
+kubectl run pod-efimero --image=busybox:1.36 \
+  --command -- sh -c "sleep 3600"
+
+<span class="cm"># 3. ¿Sigue ahí?</span>
+kubectl exec pod-efimero -- cat /tmp/datos.txt
+<span style="color:var(--red)">cat: can't open '/tmp/datos.txt': No such file…</span>
+kubectl delete pod pod-efimero</pre>
+      <div class="stack">
+        <div class="callout danger"><strong>El filesystem del contenedor es efímero.</strong> Un Pod recreado arranca limpio desde la imagen.</div>
+        <div class="callout info"><strong>Stateless</strong> (nginx, APIs REST): no importa.<br><strong>Stateful</strong> (bases de datos, colas, archivos de usuarios): necesitamos <strong>persistencia</strong>.</div>
+        <div class="callout success">Hoy recorremos la evolución: <code>emptyDir</code> → <code>hostPath</code> → <strong>PV/PVC</strong> → <strong>StorageClass</strong>.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════ LAB 09 ══════════ -->
+  <div class="slide slide-section">
+    <div class="section-num">09</div>
+    <h2>Storage intro</h2>
+    <p>emptyDir y hostPath: los volúmenes más simples</p>
+  </div>
+
+  <div class="slide slide-content">
+    <div class="slide-header">Tipos de <span>volumen</span> <span class="lab-chip">09-storage-intro/</span></div>
+    <div class="cols">
+      <div class="stack">
+        <table style="font-size:14px">
+          <tr><th>Tipo</th><th>Persistencia</th><th>Uso</th></tr>
+          <tr><td><code>emptyDir</code></td><td><span class="badge red">Dura lo que el Pod</span></td><td class="muted">Compartir datos entre contenedores del mismo Pod</td></tr>
+          <tr><td><code>hostPath</code></td><td><span class="badge blue">Dura lo que el nodo</span></td><td class="muted">Archivos del nodo: logs, agentes</td></tr>
+          <tr><td><code>nfs</code></td><td><span class="badge green">Permanente</span></td><td class="muted">Compartir entre Pods en distintos nodos</td></tr>
+          <tr><td><code>PersistentVolume</code></td><td><span class="badge green">Permanente</span></td><td class="muted">Almacenamiento gestionado por el cluster</td></tr>
+        </table>
+        <div class="card accent-yellow"><h3>🧽 emptyDir — reglas</h3><ul>
+          <li>Se crea vacío cuando arranca el Pod</li>
+          <li>Si un <strong>contenedor</strong> se reinicia → los datos <strong>siguen</strong></li>
+          <li>Si el <strong>Pod</strong> se borra → se pierde todo</li>
+          <li>Es el volumen del patrón <strong>Sidecar</strong> (Clase 1)</li>
+        </ul></div>
+      </div>
+      <pre class="sm"><span class="cm"># 01-emptydir-demo.yaml — Pod: pod-emptydir</span>
+<span class="kw">spec</span>:
+  <span class="kw">containers</span>:
+    - <span class="kw">name</span>: <span class="hi">writer</span>          <span class="cm"># escribe cada 5 s</span>
+      <span class="kw">image</span>: <span class="str">busybox:1.36</span>
+      <span class="cm"># echo "$(date): dato escrito por writer"</span>
+      <span class="cm">#   >> /data/output.txt</span>
+      <span class="kw">volumeMounts</span>:
+        - <span class="kw">name</span>: <span class="hi2">shared-data</span>
+          <span class="kw">mountPath</span>: /data
+    - <span class="kw">name</span>: <span class="hi">reader</span>          <span class="cm"># tail -f /data/output.txt</span>
+      <span class="kw">image</span>: <span class="str">busybox:1.36</span>
+      <span class="kw">volumeMounts</span>:
+        - <span class="kw">name</span>: <span class="hi2">shared-data</span>
+          <span class="kw">mountPath</span>: /data
+  <span class="kw">volumes</span>:
+    - <span class="kw">name</span>: <span class="hi2">shared-data</span>
+      <span class="kw">emptyDir</span>: {}</pre>
+    </div>
+  </div>
+
+  <div class="slide slide-demo">
+    <div class="demo-label">▶ Demo en vivo · instructor</div>
+    <div class="demo-title">emptyDir compartido y hostPath del nodo</div>
+    <div class="cols" style="max-width:1150px">
+      <pre class="sm"><span class="cm"># emptyDir — un contenedor escribe, el otro lee</span>
+kubectl apply -f 09-storage-intro/01-emptydir-demo.yaml
+kubectl get pod pod-emptydir          <span class="cm"># READY 2/2</span>
+kubectl logs pod-emptydir -c reader -f   <span class="cm"># Ctrl+C</span>
+
+<span class="cm"># hostPath — /var/log del nodo montado en /host-logs</span>
+kubectl apply -f 09-storage-intro/02-hostpath-demo.yaml
+kubectl logs pod-hostpath
+kubectl exec pod-hostpath -- ls /host-logs/ | head -5
+kubectl exec pod-hostpath -- cat /host-logs/k8s-test.log
+
+<span class="cm"># ¿En qué worker quedó?</span>
+kubectl get pod pod-hostpath -o wide</pre>
+      <div class="stack">
+        <pre class="sm"><span class="cm"># 02-hostpath-demo.yaml — Pod: pod-hostpath</span>
+<span class="kw">volumes</span>:
+  - <span class="kw">name</span>: host-logs
+    <span class="kw">hostPath</span>:
+      <span class="kw">path</span>: <span class="hi">/var/log</span>
+      <span class="kw">type</span>: Directory</pre>
+        <div class="callout warn">❓ <strong>Si ese worker se cae y el Pod pasa a otro nodo, ¿el log sigue ahí?</strong> No: <code>k8s-test.log</code> quedó en el primer worker. El Pod queda <strong>atado al nodo</strong>.</div>
+        <div class="callout danger small"><code>hostPath</code> da acceso al filesystem del nodo: solo para agentes (logging, monitoreo). Lo retomamos con el DaemonSet del Lab 13.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide slide-demo">
+    <div class="demo-label">▶ Ejercicio 09 · alumnos · 5 min</div>
+    <div class="demo-title">¿Qué sobrevive a qué?</div>
+    <div class="cols" style="max-width:1150px">
+      <pre class="sm"><span class="cm"># 1. ¿Cuánto espacio tiene el emptyDir? ¿Cuántas líneas lleva?</span>
+kubectl exec pod-emptydir -c writer -- df -h /data
+kubectl exec pod-emptydir -c reader -- wc -l /data/output.txt
+
+<span class="cm"># 2. Borra el Pod completo, recréalo y vuelve a contar</span>
+kubectl delete pod pod-emptydir
+kubectl apply -f 09-storage-intro/01-emptydir-demo.yaml
+kubectl get pod pod-emptydir --watch     <span class="cm"># espera 2/2</span>
+kubectl exec pod-emptydir -c reader -- wc -l /data/output.txt
+
+<span class="cm"># 3. Haz lo mismo con el hostPath</span>
+kubectl get pod pod-hostpath -o wide     <span class="cm"># anota el NODE</span>
+kubectl delete pod pod-hostpath
+kubectl apply -f 09-storage-intro/02-hostpath-demo.yaml
+kubectl get pod pod-hostpath -o wide     <span class="cm"># ¿mismo NODE?</span>
+kubectl exec pod-hostpath -- cat /host-logs/k8s-test.log</pre>
+      <div class="stack">
+        <div class="card accent-blue"><h3>🎯 Enunciado</h3><p>Demuestra con comandos qué pasa con los datos de cada volumen cuando el Pod se borra y se vuelve a crear.</p></div>
+        <div class="card accent-green"><h3>✅ Cómo verificar</h3><ul>
+          <li><strong>emptyDir:</strong> el contador de líneas vuelve a empezar (1–3 líneas) → el volumen murió con el Pod</li>
+          <li><strong>hostPath, mismo nodo:</strong> <code>k8s-test.log</code> tiene <strong>2 líneas</strong> (una por arranque)</li>
+          <li><strong>hostPath, otro nodo:</strong> solo 1 línea → el dato anterior quedó en el otro worker</li>
+        </ul></div>
+        <p class="muted small">Pista: <code>df -h /data</code> muestra el disco del nodo — un emptyDir vive en el disco del worker.</p>
+        <p class="muted small">Limpieza: <code>kubectl delete pod pod-emptydir pod-hostpath --ignore-not-found</code></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════ LAB 10 ══════════ -->
+  <div class="slide slide-section">
+    <div class="section-num">10</div>
+    <h2>PV y PVC</h2>
+    <p>Aprovisionamiento estático: el admin crea el disco, el developer lo reclama</p>
+  </div>
+
+  <div class="slide slide-content">
+    <div class="slide-header">Separar roles: <span>admin</span> vs. <span>developer</span> <span class="lab-chip">10-pv-pvc/</span></div>
+    <div class="flow">
+      <div class="flow-box cyan"><span class="icon">🧑‍🔧</span>Admin crea PV<small>sabe la IP y el path del NFS</small></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box blue"><span class="icon">🧑‍💻</span>Developer crea PVC<small>"necesito 1Gi, RWX"</small></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box purple"><span class="icon">🔗</span>Binding<small>Kubernetes busca un PV compatible</small></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box green"><span class="icon">🧱</span>Pod usa el PVC<small>claimName: pvc-bootcamp</small></div>
+    </div>
+    <div class="cols c3" style="margin-top:16px">
+      <div class="card accent-cyan"><h3>Estados de un PV</h3>
+        <table style="font-size:13px">
+          <tr><td><code>Available</code></td><td class="muted">Libre, esperando</td></tr>
+          <tr><td><code>Bound</code></td><td class="muted">Vinculado a un PVC</td></tr>
+          <tr><td><code>Released</code></td><td class="muted">PVC borrado, datos conservados</td></tr>
+          <tr><td><code>Failed</code></td><td class="muted">Error de aprovisionamiento</td></tr>
+        </table></div>
+      <div class="card accent-blue"><h3>Modos de acceso</h3>
+        <table style="font-size:13px">
+          <tr><td><span class="badge blue">RWO</span></td><td class="muted">ReadWriteOnce · 1 nodo en R/W</td></tr>
+          <tr><td><span class="badge blue">ROX</span></td><td class="muted">ReadOnlyMany · N nodos en lectura</td></tr>
+          <tr><td><span class="badge green">RWX</span></td><td class="muted">ReadWriteMany · N nodos en R/W ← <strong>NFS</strong></td></tr>
+        </table></div>
+      <div class="card accent-yellow"><h3>reclaimPolicy</h3>
+        <p><span class="badge green">Retain</span> al borrar el PVC, el PV y los datos <strong>se conservan</strong>; el admin decide.</p>
+        <p style="margin-top:8px"><span class="badge red">Delete</span> al borrar el PVC, el PV y los datos <strong>se borran solos</strong>.</p></div>
+    </div>
+  </div>
+
+  <div class="slide slide-content">
+    <div class="slide-header">Los dos manifests: <span>PV</span> y <span>PVC</span></div>
+    <div class="cols">
+      <pre class="sm"><span class="cm"># 01-pv-nfs.yaml — rol: ADMIN</span>
+<span class="kw">apiVersion</span>: v1
+<span class="kw">kind</span>: <span class="hi">PersistentVolume</span>
+<span class="kw">metadata</span>:
+  <span class="kw">name</span>: <span class="str">pv-nfs-clase2</span>       <span class="cm"># ← sin namespace</span>
+  <span class="kw">labels</span>:
+    <span class="kw">type</span>: nfs
+    <span class="hi2">clase: bootcamp</span>
+<span class="kw">spec</span>:
+  <span class="kw">capacity</span>:
+    <span class="kw">storage</span>: 2Gi
+  <span class="kw">accessModes</span>:
+    - ReadWriteMany
+  <span class="kw">persistentVolumeReclaimPolicy</span>: <span class="hi">Retain</span>
+  <span class="kw">storageClassName</span>: <span class="str">""</span>     <span class="cm"># vacío = estático</span>
+  <span class="kw">nfs</span>:
+    <span class="kw">server</span>: 192.168.109.210
+    <span class="kw">path</span>: /srv/nfs/k8s
+  <span class="kw">mountOptions</span>:
+    - nfsvers=4.1
+    - hard</pre>
+      <div class="stack">
+        <pre class="sm"><span class="cm"># 02-pvc.yaml — rol: DEVELOPER</span>
+<span class="kw">apiVersion</span>: v1
+<span class="kw">kind</span>: <span class="hi">PersistentVolumeClaim</span>
+<span class="kw">metadata</span>:
+  <span class="kw">name</span>: <span class="str">pvc-bootcamp</span>
+  <span class="kw">namespace</span>: bootcamp
+<span class="kw">spec</span>:
+  <span class="kw">accessModes</span>:
+    - ReadWriteMany
+  <span class="kw">resources</span>:
+    <span class="kw">requests</span>:
+      <span class="kw">storage</span>: 1Gi         <span class="cm"># ≤ capacidad del PV</span>
+  <span class="kw">storageClassName</span>: <span class="str">""</span>
+  <span class="kw">selector</span>:
+    <span class="kw">matchLabels</span>:
+      <span class="hi2">clase: bootcamp</span></pre>
+        <div class="callout info small"><strong>Para que haya binding:</strong> mismo <code>storageClassName</code> · <code>accessModes</code> incluidos · capacidad del PV ≥ lo pedido · labels del <code>selector</code> (si existe).</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide slide-demo">
+    <div class="demo-label">▶ Demo en vivo · instructor</div>
+    <div class="demo-title">Available → Bound → datos que sobreviven</div>
+    <div class="cols" style="max-width:1150px">
+      <pre class="sm"><span class="cm"># Admin: crear el PV</span>
+kubectl apply -f 10-pv-pvc/01-pv-nfs.yaml
+kubectl get pv
+<span class="hi">pv-nfs-clase2  2Gi  RWX  Retain  Available</span>
+
+<span class="cm"># Developer: crear el PVC</span>
+kubectl apply -f 10-pv-pvc/02-pvc.yaml
+kubectl get pvc                     <span class="cm"># Bound</span>
+kubectl get pv                      <span class="cm"># Bound + CLAIM</span>
+kubectl get pvc pvc-bootcamp \
+  -o jsonpath='{.spec.volumeName}'  <span class="cm"># pv-nfs-clase2</span></pre>
+      <pre class="sm"><span class="cm"># Un Pod que anota cada arranque en /datos</span>
+kubectl apply -f 10-pv-pvc/03-pod-con-pvc.yaml
+kubectl logs pod-con-pvc
+
+<span class="cm"># Borrar y recrear el Pod</span>
+kubectl delete pod pod-con-pvc
+kubectl apply -f 10-pv-pvc/03-pod-con-pvc.yaml
+kubectl logs pod-con-pvc
+<span class="hi">=== Historial completo ===
+… Pod arrancado - pod-con-pvc
+… Pod arrancado - pod-con-pvc</span>   <span class="cm"># ← ¡dos!</span></pre>
+    </div>
+    <div class="callout success" style="max-width:1150px; margin-top:14px">⭐ <strong>El Pod murió, pudo cambiar de nodo, y <code>historia.txt</code> sigue ahí.</strong> ❓ ¿El developer tuvo que saber la IP del NFS, el path o la versión? No: solo pidió <code>1Gi</code> en <code>RWX</code>.</div>
+  </div>
+
+  <div class="slide slide-demo">
+    <div class="demo-label">▶ Demo en vivo · RWX</div>
+    <div class="demo-title">Dos Pods, distintos nodos, el mismo volumen</div>
+    <div class="cols" style="max-width:1150px">
+      <pre class="sm">kubectl apply -f 10-pv-pvc/04-dos-pods-mismo-pvc.yaml
+kubectl get pods -o wide      <span class="cm"># ¿distintos nodos?</span>
+
+<span class="cm"># pod-escritor agrega una línea cada 10 s</span>
+<span class="cm"># pod-lector hace tail -f del mismo archivo</span>
+kubectl logs pod-lector -f
+<span class="hi">=== Leyendo lo que escribe el otro pod ===
+… [escritor - pod-escritor]: dato compartido
+… [escritor - pod-escritor]: dato compartido</span></pre>
+      <div class="stack">
+        <pre class="sm"><span class="cm"># Los dos Pods declaran lo mismo:</span>
+<span class="kw">volumes</span>:
+  - <span class="kw">name</span>: datos-nfs
+    <span class="kw">persistentVolumeClaim</span>:
+      <span class="kw">claimName</span>: <span class="hi">pvc-bootcamp</span></pre>
+        <div class="callout info"><strong>NFS = Network File System.</strong> Por eso <code>ReadWriteMany</code> funciona entre nodos. Con disco de bloque (AWS EBS, disco local) esto <strong>no</strong> funcionaría.</div>
+        <div class="callout warn small">Un emptyDir comparte entre contenedores del <strong>mismo Pod</strong>; un PVC RWX comparte entre <strong>Pods de cualquier nodo</strong>.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide slide-demo">
+    <div class="demo-label">▶ Ejercicio 10 · alumnos · 8 min</div>
+    <div class="demo-title">Un PV, un PVC… y la política Retain</div>
+    <div class="cols" style="max-width:1180px">
+      <pre class="sm"><span class="cm"># 1. ¿Capacidad del PV vs. lo que pidió el PVC?</span>
+kubectl get pv pv-nfs-clase2
+kubectl get pvc pvc-bootcamp
+<span class="cm"># 2. Un segundo PVC estático: ¿se vincula?</span>
+kubectl create -f - &lt;&lt;EOF
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pvc-segundo
+  namespace: bootcamp
+spec:
+  accessModes: [ReadWriteMany]
+  resources:
+    requests:
+      storage: 500Mi
+  storageClassName: ""
+EOF
+kubectl get pvc pvc-segundo
+kubectl describe pvc pvc-segundo | tail -4
+kubectl delete pvc pvc-segundo</pre>
+      <div class="stack">
+        <pre class="sm"><span class="cm"># 3. Retain: primero los Pods, luego el PVC</span>
+kubectl delete pod pod-con-pvc pod-escritor pod-lector
+kubectl delete pvc pvc-bootcamp
+kubectl get pv pv-nfs-clase2</pre>
+        <div class="card accent-green"><h3>✅ Cómo verificar</h3><ul>
+          <li><strong>1.</strong> PV <code>2Gi</code>, PVC <code>1Gi</code> pero <code>CAPACITY 2Gi</code>: el PV queda 100 % reservado</li>
+          <li><strong>2.</strong> <code>pvc-segundo</code> queda en <code>Pending</code>: <strong>1 PV = 1 PVC</strong></li>
+          <li><strong>3.</strong> El PV pasa a <code>Released</code>, no a <code>Available</code>; los datos siguen en el NFS</li>
+        </ul></div>
+        <div class="callout warn small"><strong>Pista:</strong> si borras el PVC con Pods usándolo, se queda en <code>Terminating</code> hasta que borres los Pods (protección <code>pvc-protection</code>).</div>
+        <p class="muted small">🏆 Bonus: <code>kubectl patch pv pv-nfs-clase2 -p '{"spec":{"claimRef":null}}'</code> lo devuelve a <code>Available</code>. No borres el PV: lo comparamos en el Lab 11.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════ LAB 11 ══════════ -->
+  <div class="slide slide-section">
+    <div class="section-num">11</div>
+    <h2>StorageClass + NFS CSI Driver</h2>
+    <p>Aprovisionamiento dinámico: el PV se crea solo</p>
+  </div>
+
+  <div class="slide slide-content">
+    <div class="slide-header">De estático a <span>dinámico</span> <span class="lab-chip">11-storageclass-nfs-csi/</span></div>
+    <div class="callout warn" style="margin-bottom:14px"><strong>El problema del Lab 10:</strong> un PV a mano por cada PVC. Con cientos de aplicaciones, no escala.</div>
+    <div class="stack">
+      <div class="flow" style="justify-content:flex-start">
+        <span class="badge red" style="margin-right:14px">Estático</span>
+        <div class="flow-box cyan">Admin crea PV</div><div class="flow-arrow">→</div>
+        <div class="flow-box blue">Developer crea PVC</div><div class="flow-arrow">→</div>
+        <div class="flow-box purple">Binding</div>
+      </div>
+      <div class="flow" style="justify-content:flex-start">
+        <span class="badge green" style="margin-right:14px">Dinámico</span>
+        <div class="flow-box blue">Developer crea PVC<small>storageClassName: nfs-csi</small></div><div class="flow-arrow">→</div>
+        <div class="flow-box purple">StorageClass<small>llama al driver</small></div><div class="flow-arrow">→</div>
+        <div class="flow-box yellow">NFS CSI Driver<small>crea subdirectorio + PV</small></div><div class="flow-arrow">→</div>
+        <div class="flow-box green">PVC Bound</div>
+      </div>
+    </div>
+    <div class="cols" style="margin-top:14px">
+      <div class="card accent-purple"><h3>🔌 CSI = Container Storage Interface</h3><p>El estándar para que cada proveedor de storage (NFS, AWS EBS, Ceph…) se integre con Kubernetes <strong>sin tocar el core</strong>. Nuestro plugin: <code>nfs.csi.k8s.io</code>.</p></div>
+      <div class="card accent-green"><h3>🧑‍💻 Lo único que sabe el developer</h3><p>El <strong>nombre de la StorageClass</strong>. Ni la IP del NFS, ni el path, ni cómo se crea el directorio.</p></div>
+    </div>
+  </div>
+
+  <div class="slide slide-demo">
+    <div class="demo-label">▶ Demo en vivo · instalación</div>
+    <div class="demo-title">Instalar el driver y crear la StorageClass</div>
+    <div class="cols" style="max-width:1180px">
+      <pre class="sm"><span class="cm"># nfs-utils + showmount + Helm chart v4.9.0</span>
+bash 11-storageclass-nfs-csi/00-instalar-nfs-csi.sh
+
+kubectl get pods -n kube-system | grep nfs
+<span class="hi">csi-nfs-controller-xxx   Running</span>  <span class="cm"># el cerebro</span>
+<span class="hi">csi-nfs-node-xxxx        Running</span>  <span class="cm"># uno por nodo</span>
+kubectl get csidrivers
+<span class="hi">nfs.csi.k8s.io</span>
+
+kubectl apply -f \
+  11-storageclass-nfs-csi/01-storageclass-nfs.yaml
+kubectl get storageclass
+<span class="hi">nfs-csi (default)   nfs.csi.k8s.io   Delete</span></pre>
+      <div class="stack">
+        <pre class="sm"><span class="cm"># 01-storageclass-nfs.yaml</span>
+<span class="kw">kind</span>: <span class="hi">StorageClass</span>
+<span class="kw">metadata</span>:
+  <span class="kw">name</span>: <span class="str">nfs-csi</span>
+  <span class="kw">annotations</span>:
+    storageclass.kubernetes.io/is-default-class: <span class="str">"true"</span>
+<span class="kw">provisioner</span>: <span class="hi2">nfs.csi.k8s.io</span>
+<span class="kw">parameters</span>:
+  <span class="kw">server</span>: 192.168.109.210
+  <span class="kw">share</span>: /srv/nfs/k8s
+  <span class="kw">subDir</span>: ${pvc.metadata.namespace}/${pvc.metadata.name}
+<span class="kw">reclaimPolicy</span>: <span class="hi">Delete</span>
+<span class="kw">volumeBindingMode</span>: Immediate</pre>
+        <div class="callout info small">👀 <code>csi-nfs-node</code> tiene un Pod por nodo: <strong>es un DaemonSet</strong> (Lab 13). <code>(default)</code>: un PVC sin <code>storageClassName</code> usará esta clase.</div>
+        <p class="muted small">Prerrequisito: Helm en el master (<code>helm version</code>).</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide slide-demo">
+    <div class="demo-label">▶ Demo en vivo · la magia</div>
+    <div class="demo-title">Un PVC… y el PV aparece solo</div>
+    <div class="cols" style="max-width:1180px">
+      <pre class="sm"><span class="cm"># 02-pvc-dinamico.yaml: 500Mi · RWX · nfs-csi</span>
+kubectl apply -f 11-storageclass-nfs-csi/02-pvc-dinamico.yaml
+kubectl get pvc pvc-dinamico --watch
+<span class="hi">pvc-dinamico   Pending → Bound</span>
+
+kubectl get pv            <span class="cm"># PV con nombre pvc-&lt;uuid&gt;</span>
+
+<span class="cm"># ¿Dónde quedó en el NFS? (sin salir del master)</span>
+kubectl get pv -o custom-columns=\
+CLAIM:.spec.claimRef.name,\
+RUTA:.spec.csi.volumeHandle
+<span class="hi">pvc-dinamico  …#srv/nfs/k8s#bootcamp/pvc-dinamico#…</span>
+
+kubectl apply -f \
+  11-storageclass-nfs-csi/03-pod-pvc-dinamico.yaml
+kubectl logs pod-pvc-dinamico   <span class="cm"># df -h /datos + log.txt</span></pre>
+      <div class="stack">
+        <ul class="step-list">
+          <li><span class="step-num">1</span><div>Kubernetes ve <code>storageClassName: nfs-csi</code></div></li>
+          <li><span class="step-num">2</span><div>El driver crea <code>/srv/nfs/k8s/<strong>bootcamp/pvc-dinamico</strong>/</code></div></li>
+          <li><span class="step-num">3</span><div>El driver crea el <strong>PV</strong> apuntando a ese subdirectorio</div></li>
+          <li><span class="step-num green">✓</span><div>El PVC pasa a <code>Bound</code> y el Pod lo monta</div></li>
+        </ul>
+        <div class="callout success small">⭐ <strong>Nadie creó el PV.</strong> El subdirectorio sale de <code>subDir: ${namespace}/${nombre-del-pvc}</code>.</div>
+        <p class="muted small">Opcional, viendo el servidor: <code>ssh root@192.168.109.210 "find /srv/nfs/k8s -type d"</code></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide slide-demo">
+    <div class="demo-label">▶ Ejercicio 11 · alumnos · 8 min</div>
+    <div class="demo-title" style="margin-bottom:14px">Tu propio PVC dinámico y la política Delete</div>
+    <div class="cols" style="max-width:1180px">
+      <pre class="sm"><span class="cm"># 1. Crea tu PVC (200Mi, RWX, nfs-csi)</span>
+kubectl create -f - &lt;&lt;EOF
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mi-pvc
+  namespace: bootcamp
+spec:
+  accessModes: [ReadWriteMany]
+  resources:
+    requests:
+      storage: 200Mi
+  storageClassName: nfs-csi
+EOF
+kubectl get pvc mi-pvc; kubectl get pv | grep mi-pvc
+<span class="cm"># 2. Compara estático vs. dinámico</span>
+kubectl get pv -o custom-columns=\
+NAME:.metadata.name,STORAGECLASS:.spec.storageClassName,\
+STATUS:.status.phase,RECLAIM:.spec.persistentVolumeReclaimPolicy</pre>
+      <div class="stack">
+        <pre class="sm"><span class="cm"># 3. Borra el PVC: ¿qué pasa con el PV?</span>
+kubectl delete pvc mi-pvc
+kubectl get pv | grep mi-pvc</pre>
+        <div class="card accent-green"><h3>✅ Cómo verificar</h3><ul>
+          <li><strong>1.</strong> <code>mi-pvc</code> en <code>Bound</code> en segundos; existe un PV <code>pvc-&lt;uuid&gt;</code> con CLAIM <code>bootcamp/mi-pvc</code></li>
+          <li><strong>2.</strong> <code>pv-nfs-clase2</code>: sin clase, <code>Retain</code> · los dinámicos: <code>nfs-csi</code>, <code>Delete</code></li>
+          <li><strong>3.</strong> El <code>grep</code> ya no devuelve nada: PV y subdirectorio NFS se borraron solos</li>
+        </ul></div>
+        <div class="callout info small" style="margin:0; padding:10px 16px">❓ <code>Delete</code> → desarrollo · <code>Retain</code> → producción y bases de datos</div>
+        <p class="muted small">Limpieza (en este orden): <code>kubectl delete pod pod-pvc-dinamico</code> · <code>kubectl delete pvc pvc-dinamico</code> · <code>kubectl delete pv pv-nfs-clase2</code></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════ LAB 12 ══════════ -->
+  <div class="slide slide-section">
+    <div class="section-num">12</div>
+    <h2>StatefulSet</h2>
+    <p>Identidad estable + un disco por Pod</p>
+  </div>
+
+  <div class="slide slide-content">
+    <div class="slide-header">Deployment vs. <span>StatefulSet</span> <span class="lab-chip">12-statefulset/</span></div>
+    <div class="cols">
+      <table style="font-size:14px">
+        <tr><th></th><th>Deployment</th><th>StatefulSet</th></tr>
+        <tr><td><strong>Nombres</strong></td><td class="muted">Aleatorios <code>nginx-abc123</code></td><td>Ordenados <code>postgres-0</code>, <code>postgres-1</code></td></tr>
+        <tr><td><strong>Arranque</strong></td><td class="muted">Paralelo</td><td>Secuencial: 0 → 1 → 2</td></tr>
+        <tr><td><strong>Parada</strong></td><td class="muted">Paralelo</td><td>Inversa: 2 → 1 → 0</td></tr>
+        <tr><td><strong>Storage</strong></td><td class="muted">Compartido o sin estado</td><td>PVC <strong>individual</strong> por Pod</td></tr>
+        <tr><td><strong>DNS</strong></td><td class="muted">IP aleatoria</td><td>DNS estable por Pod</td></tr>
+        <tr><td><strong>Si borro el Pod</strong></td><td class="muted">Vuelve con otro nombre</td><td>Vuelve <strong>exactamente</strong> como <code>postgres-0</code></td></tr>
+        <tr><td><strong>Uso</strong></td><td class="muted">APIs, nginx, stateless</td><td>BDs, Kafka, Zookeeper, Elasticsearch</td></tr>
+      </table>
+      <div class="stack">
+        <div class="callout info">🐘 Una BD con primaria y réplicas <strong>no es intercambiable</strong>: cada instancia tiene su rol y sus datos.</div>
+        <pre class="sm">StatefulSet: postgres
+  ├── <span class="hi">postgres-0</span> → PVC: <span class="hi2">postgres-data-postgres-0</span>
+  ├── <span class="hi">postgres-1</span> → PVC: <span class="hi2">postgres-data-postgres-1</span>
+  └── <span class="hi">postgres-2</span> → PVC: <span class="hi2">postgres-data-postgres-2</span>
+<span class="cm"># NFS: /srv/nfs/k8s/bootcamp/&lt;pvc&gt;/</span></pre>
+        <div class="card accent-cyan"><h3>🔎 Headless Service</h3><p><code>clusterIP: None</code> → sin IP virtual. El DNS resuelve directo al Pod:<br><code>postgres-0.postgres-headless.bootcamp.svc.cluster.local</code></p></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide slide-content">
+    <div class="slide-header">Las tres piezas del <span>manifest</span> <span class="lab-chip">01-statefulset-postgres.yaml</span></div>
+    <div class="cols">
+      <pre class="sm"><span class="cm"># ① Headless Service</span>
+<span class="kw">kind</span>: <span class="hi">Service</span>
+<span class="kw">metadata</span>:
+  <span class="kw">name</span>: <span class="hi3">postgres-headless</span>
+  <span class="kw">namespace</span>: bootcamp
+<span class="kw">spec</span>:
+  <span class="kw">clusterIP</span>: <span class="hi">None</span>
+  <span class="kw">selector</span>:
+    <span class="kw">app</span>: postgres
+  <span class="kw">ports</span>:
+    - { port: 5432, name: postgres }
+---
+<span class="cm"># ② StatefulSet</span>
+<span class="kw">kind</span>: <span class="hi">StatefulSet</span>
+<span class="kw">metadata</span>:
+  <span class="kw">name</span>: postgres
+<span class="kw">spec</span>:
+  <span class="kw">serviceName</span>: <span class="hi3">postgres-headless</span>  <span class="cm"># ← debe coincidir</span>
+  <span class="kw">replicas</span>: 1</pre>
+      <div class="stack">
+        <pre class="sm">      <span class="kw">containers</span>:
+        - <span class="kw">name</span>: postgres
+          <span class="kw">image</span>: <span class="str">postgres:15-alpine</span>
+          <span class="cm"># env: POSTGRES_DB=bootcamp · POSTGRES_USER=admin</span>
+          <span class="cm">#      PGDATA=/var/lib/postgresql/data/pgdata</span>
+          <span class="kw">volumeMounts</span>:
+            - <span class="kw">name</span>: <span class="hi2">postgres-data</span>
+              <span class="kw">mountPath</span>: /var/lib/postgresql/data
+  <span class="cm"># ③ Un PVC por Pod</span>
+  <span class="kw">volumeClaimTemplates</span>:
+    - <span class="kw">metadata</span>:
+        <span class="kw">name</span>: <span class="hi2">postgres-data</span>
+      <span class="kw">spec</span>:
+        <span class="kw">accessModes</span>: ["ReadWriteOnce"]
+        <span class="kw">storageClassName</span>: <span class="hi">nfs-csi</span>
+        <span class="kw">resources</span>: { requests: { storage: 1Gi } }</pre>
+        <div class="callout info small"><strong>Nombre del PVC</strong> = <code>&lt;template&gt;-&lt;statefulset&gt;-&lt;ordinal&gt;</code> → <code>postgres-data-postgres-0</code>. Las probes usan <code>pg_isready -U admin -d bootcamp</code>.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide slide-demo">
+    <div class="demo-label">▶ Demo en vivo · la pregunta del millón</div>
+    <div class="demo-title">Borro el Pod de la base de datos… ¿y los datos?</div>
+    <div class="cols" style="max-width:1180px">
+      <pre class="sm">kubectl apply -f 12-statefulset/01-statefulset-postgres.yaml
+kubectl get pods --watch       <span class="cm"># postgres-0 → Running</span>
+kubectl get statefulset
+kubectl get pvc     <span class="cm"># postgres-data-postgres-0  Bound</span>
+kubectl get pv      <span class="cm"># creado por el NFS CSI Driver</span>
+
+<span class="cm"># Crear datos</span>
+kubectl exec -it postgres-0 -- psql -U admin -d bootcamp
+  CREATE TABLE alumnos (
+    id SERIAL PRIMARY KEY,
+    nombre VARCHAR(50),
+    fecha TIMESTAMP DEFAULT NOW()
+  );
+  INSERT INTO alumnos (nombre) VALUES
+    ('Ana García'), ('Luis Martínez'), ('María López');
+  SELECT * FROM alumnos;
+  \q</pre>
+      <div class="stack">
+        <pre class="sm"><span class="cm"># Matar el Pod</span>
+kubectl delete pod postgres-0
+kubectl get pods --watch   <span class="cm"># vuelve como postgres-0</span>
+
+kubectl exec -it postgres-0 -- psql -U admin \
+  -d bootcamp -c "SELECT * FROM alumnos;"
+<span class="hi"> 1 | Ana García    | …
+ 2 | Luis Martínez | …
+ 3 | María López   | …</span></pre>
+        <pre class="sm"><span class="cm"># DNS estable</span>
+kubectl run dns-test --image=busybox:1.36 \
+  --restart=Never --command -- sleep 3600
+kubectl exec dns-test -- nslookup postgres-0.\
+postgres-headless.bootcamp.svc.cluster.local
+kubectl delete pod dns-test</pre>
+        <div class="callout success small">⭐ Mismo nombre → mismo PVC → mismo directorio NFS → <strong>datos intactos</strong>.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide slide-demo">
+    <div class="demo-label">▶ Ejercicio 12 · alumnos · 10 min</div>
+    <div class="demo-title">Escalar una base de datos no es copiar los datos</div>
+    <div class="cols" style="max-width:1180px">
+      <pre class="sm"><span class="cm"># 1. Escala a 2 réplicas y observa el orden</span>
+kubectl scale statefulset postgres --replicas=2
+kubectl get pods --watch
+<span class="cm"># 2. ¿Cuántos PVCs hay ahora?</span>
+kubectl get pvc
+<span class="cm"># 3. ¿Los dos Pods tienen los mismos datos?</span>
+kubectl exec postgres-0 -- psql -U admin -d bootcamp \
+  -c "SELECT * FROM alumnos;"
+kubectl exec postgres-1 -- psql -U admin -d bootcamp \
+  -c "\dt"
+<span class="cm"># 4. Regresa a 1 réplica: ¿cuál se elimina?</span>
+kubectl scale statefulset postgres --replicas=1
+kubectl get pods --watch
+<span class="cm"># 5. ¿El PVC de postgres-1 se borró?</span>
+kubectl get pvc
+kubectl delete pvc postgres-data-postgres-1</pre>
+      <div class="stack">
+        <div class="callout info small" style="margin:0">🎯 <strong>Enunciado:</strong> escala el StatefulSet y descubre qué comparte y qué <strong>no</strong> comparte cada réplica.</div>
+        <div class="card accent-green"><h3>✅ Cómo verificar</h3><ul>
+          <li><strong>1.</strong> <code>postgres-1</code> solo se crea cuando <code>postgres-0</code> está <code>Ready</code></li>
+          <li><strong>2.</strong> Dos PVCs: <code>postgres-data-postgres-0</code> y <code>-1</code></li>
+          <li><strong>3.</strong> <code>postgres-1</code> responde <em>"Did not find any relations"</em>: su disco es nuevo y vacío</li>
+          <li><strong>4.</strong> Se elimina <code>postgres-1</code> (orden inverso)</li>
+          <li><strong>5.</strong> El PVC <strong>sigue</strong> en <code>Bound</code> hasta que lo borras tú</li>
+        </ul></div>
+        <div class="callout warn small">❓ <strong>¿Por qué el PVC no se borra al reducir réplicas?</strong> Protección de datos. Y ojo: la <strong>replicación</strong> la configura la propia BD, no el StatefulSet.</div>
+        <p class="muted small">Limpieza: <code>kubectl delete -f 12-statefulset/01-statefulset-postgres.yaml</code> · <code>kubectl delete pvc -l app=postgres -n bootcamp</code></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════ LAB 13 ══════════ -->
+  <div class="slide slide-section">
+    <div class="section-num">13</div>
+    <h2>DaemonSet</h2>
+    <p>Exactamente un Pod en cada nodo</p>
+  </div>
+
+  <div class="slide slide-content">
+    <div class="slide-header" style="margin-bottom:20px">Un agente por <span>nodo</span> <span class="lab-chip">13-daemonset/01-daemonset-log-agent.yaml</span></div>
+    <div class="cols">
+      <div class="stack">
+        <div class="flow" style="flex-direction:column; gap:8px; align-items:stretch">
+          <div class="row" style="justify-content:space-between"><span class="flow-box purple" style="flex:1">master01</span><span class="pod-mini" style="align-self:center">log-agent-xxxx</span></div>
+          <div class="row" style="justify-content:space-between"><span class="flow-box blue" style="flex:1">k8s-worker01</span><span class="pod-mini" style="align-self:center">log-agent-yyyy</span></div>
+          <div class="row" style="justify-content:space-between"><span class="flow-box blue" style="flex:1">k8s-worker02</span><span class="pod-mini" style="align-self:center">log-agent-zzzz</span></div>
+          <div class="row" style="justify-content:space-between"><span class="flow-box blue" style="flex:1">k8s-worker03</span><span class="pod-mini" style="align-self:center">log-agent-wwww</span></div>
+        </div>
+        <div class="card accent-yellow"><h3>🛰️ Reglas</h3><ul>
+          <li>No hay <code>replicas</code>: el número lo dictan los <strong>nodos</strong></li>
+          <li>Nodo nuevo → Pod creado · nodo fuera → Pod destruido</li>
+          <li>Usos: Promtail, node-exporter, CNI, Falco</li>
+          <li>Ya tienes varios: <code>kubectl get daemonset -A</code> (<code>kube-proxy</code>, el CNI, <code>csi-nfs-node</code>)</li>
+        </ul></div>
+      </div>
+      <div class="stack">
+        <pre class="sm"><span class="kw">kind</span>: <span class="hi">DaemonSet</span>
+<span class="kw">metadata</span>:
+  <span class="kw">name</span>: log-agent          <span class="cm"># ns: bootcamp</span>
+<span class="kw">spec</span>:
+  <span class="kw">selector</span>:
+    <span class="kw">matchLabels</span>: { <span class="hi2">app: log-agent</span> }
+  <span class="kw">template</span>:
+    <span class="kw">spec</span>:
+      <span class="kw">containers</span>:
+        - <span class="kw">name</span>: log-agent         <span class="cm"># busybox:1.36</span>
+          <span class="kw">volumeMounts</span>:
+            - <span class="kw">name</span>: host-logs      <span class="cm"># hostPath /var/log</span>
+              <span class="kw">mountPath</span>: /host-logs
+              <span class="kw">readOnly</span>: true
+      <span class="kw">tolerations</span>:                <span class="cm"># ← correr en el master</span>
+        - <span class="kw">key</span>: <span class="hi">node-role.kubernetes.io/control-plane</span>
+          <span class="kw">operator</span>: Exists
+          <span class="kw">effect</span>: NoSchedule</pre>
+        <div class="callout info small">El master tiene un <strong>taint</strong> <code>NoSchedule</code>. Sin la <strong>toleration</strong>, el DaemonSet solo correría en los workers.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide slide-demo">
+    <div class="demo-label">▶ Demo en vivo · instructor</div>
+    <div class="demo-title">Cobertura total y mantenimiento de nodos</div>
+    <div class="cols" style="max-width:1180px">
+      <pre class="sm">kubectl apply -f 13-daemonset/01-daemonset-log-agent.yaml
+kubectl get daemonset log-agent
+kubectl get pods -l app=log-agent -o wide
+
+<span class="cm"># Deben coincidir</span>
+kubectl get nodes --no-headers | wc -l
+kubectl get pods -l app=log-agent --no-headers | wc -l
+
+<span class="cm"># Logs del agente de un nodo concreto</span>
+POD=$(kubectl get pods -l app=log-agent \
+  --field-selector spec.nodeName=k8s-worker01 \
+  -o jsonpath='{.items[0].metadata.name}')
+kubectl logs $POD
+<span class="hi">=== Log Agent iniciado en nodo: k8s-worker01 ===</span></pre>
+      <div class="stack">
+        <pre class="sm"><span class="cm"># cordon: no acepta Pods nuevos</span>
+kubectl cordon k8s-worker03
+kubectl get nodes          <span class="cm"># SchedulingDisabled</span>
+kubectl get pods -l app=log-agent -o wide  <span class="cm"># sigue ahí</span>
+
+<span class="cm"># drain: vaciar el nodo para mantenimiento</span>
+kubectl drain k8s-worker03 \
+  --ignore-daemonsets --delete-emptydir-data
+kubectl get pods -o wide   <span class="cm"># los demás migraron</span>
+
+kubectl uncordon k8s-worker03</pre>
+        <div class="callout info small"><strong>En producción:</strong> <code>cordon</code> → <code>drain</code> → mantenimiento → <code>uncordon</code>. El DaemonSet <strong>ignora</strong> el cordon.</div>
+        <div class="callout warn small">Si quedan Pods sueltos (sin controlador), <code>drain</code> se niega: bórralos antes o usa <code>--force</code>.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide slide-demo">
+    <div class="demo-label">▶ Ejercicio 13 · alumnos · 5 min</div>
+    <div class="demo-title">¿Qué pasa si quito la toleration?</div>
+    <div class="cols" style="max-width:1180px">
+      <pre class="sm"><span class="cm"># 1. ¿En cuántos nodos está? ¿También en el master?</span>
+kubectl get pods -l app=log-agent -o wide
+kubectl get pods -l app=log-agent -o wide | grep master
+
+<span class="cm"># 2. Compara con un DaemonSet real</span>
+kubectl get pods -n kube-system -l k8s-app=kube-proxy -o wide
+kubectl describe daemonset kube-proxy -n kube-system | head -20
+
+<span class="cm"># 3. Quita la sección tolerations y guarda</span>
+kubectl edit daemonset log-agent
+kubectl get pods -l app=log-agent -o wide --watch
+kubectl get daemonset log-agent
+
+<span class="cm"># 4. Deja todo como estaba</span>
+kubectl apply -f 13-daemonset/01-daemonset-log-agent.yaml
+kubectl get daemonset log-agent</pre>
+      <div class="stack">
+        <div class="card accent-blue"><h3>🎯 Enunciado</h3><p>Comprueba que el DaemonSet cubre todos los nodos y demuestra de qué depende que también corra en el master.</p></div>
+        <div class="card accent-green"><h3>✅ Cómo verificar</h3><ul>
+          <li><strong>1–2.</strong> Pods de <code>log-agent</code> = Pods de <code>kube-proxy</code> = número de nodos</li>
+          <li><strong>3.</strong> El Pod del master desaparece; <code>DESIRED</code> baja en 1 (solo workers)</li>
+          <li><strong>4.</strong> <code>DESIRED</code> = <code>READY</code> = número de nodos otra vez</li>
+        </ul></div>
+        <div class="callout info small"><strong>Pista:</strong> en <code>describe daemonset kube-proxy</code> mira <code>Tolerations</code> y <code>Update Strategy</code>: tolera todo, por eso está en todos los nodos.</div>
+        <p class="muted small">Limpieza: <code>kubectl delete -f 13-daemonset/01-daemonset-log-agent.yaml</code></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════ LAB 14 ══════════ -->
+  <div class="slide slide-section">
+    <div class="section-num">14</div>
+    <h2>Ejercicio integrador</h2>
+    <p>Frontend + PostgreSQL con storage NFS dinámico: <code>app-con-storage.yaml</code></p>
+  </div>
+
+  <div class="slide slide-content">
+    <div class="slide-header">El stack <span>completo</span> <span class="lab-chip">14-ejercicio-integrador-clase2/</span></div>
+    <div class="ns-box">
+      <span class="ns-title">📦 Namespace: clase2</span>
+      <div class="row" style="margin-top:8px">
+        <div class="flow-box blue"><span class="icon">⚙️</span>ConfigMap<small>app-config · DB_HOST, DB_PORT, DB_NAME, APP_ENV</small></div>
+        <div class="flow-box yellow"><span class="icon">🔑</span>Secret<small>db-secret · DB_USER, DB_PASSWORD</small></div>
+      </div>
+      <div style="text-align:center; color:var(--muted); font-size:20px; margin:4px 0">↓</div>
+      <div class="row">
+        <div class="flow-box" style="align-self:center"><span class="icon">🧑‍💻</span>curl<small>:30091</small></div>
+        <div class="flow-arrow" style="align-self:center">→</div>
+        <div class="flow-box cyan" style="align-self:center"><span class="icon">🌐</span>frontend-service<small>NodePort 30091</small></div>
+        <div class="flow-arrow" style="align-self:center">→</div>
+        <div class="flow-box green"><span class="icon">🚀</span>Deployment frontend<small>2 réplicas · nginx:1.25<br>init: wait-for-postgres</small></div>
+        <div class="flow-arrow" style="align-self:center">→</div>
+        <div class="flow-box cyan" style="align-self:center"><span class="icon">🔎</span>postgres-headless<small>+ postgres-service (ClusterIP)</small></div>
+        <div class="flow-arrow" style="align-self:center">→</div>
+        <div class="flow-box purple"><span class="icon">🐘</span>StatefulSet postgres<small>postgres-0 · postgres:15-alpine</small></div>
+      </div>
+    </div>
+    <div class="flow" style="margin-top:14px">
+      <div class="flow-box purple">postgres-0</div><div class="flow-arrow">→</div>
+      <div class="flow-box blue">PVC pgdata-postgres-0<small>1Gi · RWO</small></div><div class="flow-arrow">→</div>
+      <div class="flow-box purple">StorageClass nfs-csi</div><div class="flow-arrow">→</div>
+      <div class="flow-box yellow">NFS 192.168.109.210<small>/srv/nfs/k8s/clase2/pgdata-postgres-0/</small></div>
+    </div>
+  </div>
+
+  <div class="slide slide-content">
+    <div class="slide-header">Cada pieza viene de un <span>lab</span></div>
+    <table style="font-size:14px">
+      <tr><th>Recurso</th><th>Nombre</th><th>Lab</th><th>Qué aporta aquí</th></tr>
+      <tr><td><strong>Namespace</strong></td><td><code>clase2</code></td><td><span class="badge blue">01</span></td><td class="muted">Todo aislado; se limpia con un <code>delete namespace</code></td></tr>
+      <tr><td><strong>ConfigMap</strong></td><td><code>app-config</code></td><td><span class="badge blue">03</span></td><td class="muted"><code>DB_HOST: postgres-headless</code>, <code>DB_PORT</code>, <code>DB_NAME</code>, <code>APP_ENV</code></td></tr>
+      <tr><td><strong>Secret</strong></td><td><code>db-secret</code></td><td><span class="badge blue">04</span></td><td class="muted">Usuario y contraseña de PostgreSQL</td></tr>
+      <tr><td><strong>Service headless</strong></td><td><code>postgres-headless</code></td><td><span class="badge green">12</span></td><td class="muted"><code>clusterIP: None</code> → DNS directo a <code>postgres-0</code></td></tr>
+      <tr><td><strong>Service ClusterIP</strong></td><td><code>postgres-service</code></td><td><span class="badge blue">07</span></td><td class="muted">IP estable hacia la base de datos, puerto 5432</td></tr>
+      <tr><td><strong>StatefulSet</strong></td><td><code>postgres</code></td><td><span class="badge green">12</span></td><td class="muted">1 réplica, probes <code>pg_isready</code>, <code>volumeClaimTemplates: pgdata</code></td></tr>
+      <tr><td><strong>PVC (automático)</strong></td><td><code>pgdata-postgres-0</code></td><td><span class="badge green">10 · 11</span></td><td class="muted">1Gi RWO, StorageClass <code>nfs-csi</code></td></tr>
+      <tr><td><strong>Deployment</strong></td><td><code>frontend</code></td><td><span class="badge blue">02 · 06</span></td><td class="muted">2 réplicas nginx + Init Container <code>wait-for-postgres</code></td></tr>
+      <tr><td><strong>Service NodePort</strong></td><td><code>frontend-service</code></td><td><span class="badge blue">07</span></td><td class="muted">Puerto <code>30091</code> en todos los nodos</td></tr>
+    </table>
+  </div>
+
+  <div class="slide slide-content">
+    <div class="slide-header" style="margin-bottom:18px">Recorrido del YAML: <span>cómo se conectan</span></div>
+    <div class="cols">
+      <pre class="sm"><span class="cm"># StatefulSet postgres → config desde CM y Secret</span>
+<span class="kw">env</span>:
+  - <span class="kw">name</span>: POSTGRES_DB
+    <span class="kw">valueFrom</span>:
+      <span class="kw">configMapKeyRef</span>: { name: <span class="hi2">app-config</span>, key: DB_NAME }
+  - <span class="kw">name</span>: POSTGRES_USER
+    <span class="kw">valueFrom</span>:
+      <span class="kw">secretKeyRef</span>: { name: <span class="str">db-secret</span>, key: DB_USER }
+  - <span class="kw">name</span>: POSTGRES_PASSWORD
+    <span class="kw">valueFrom</span>:
+      <span class="kw">secretKeyRef</span>: { name: <span class="str">db-secret</span>, key: DB_PASSWORD }
+<span class="kw">volumeMounts</span>:
+  - { name: <span class="hi">pgdata</span>, mountPath: /var/lib/postgresql/data }
+<span class="kw">volumeClaimTemplates</span>:
+  - <span class="kw">metadata</span>: { name: <span class="hi">pgdata</span> }
+    <span class="kw">spec</span>:
+      <span class="kw">storageClassName</span>: nfs-csi       <span class="cm"># RWO · 1Gi</span></pre>
+      <div class="stack">
+        <pre class="sm"><span class="cm"># Deployment frontend → espera a la BD</span>
+<span class="kw">initContainers</span>:
+  - <span class="kw">name</span>: <span class="hi3">wait-for-postgres</span>
+    <span class="kw">image</span>: busybox:1.36
+    <span class="cm"># until nc -z postgres-headless 5432; do sleep 5; done</span>
+<span class="kw">containers</span>:
+  - <span class="kw">name</span>: frontend
+    <span class="kw">image</span>: nginx:1.25
+    <span class="kw">envFrom</span>:
+      - <span class="kw">configMapRef</span>: { name: <span class="hi2">app-config</span> }</pre>
+        <div class="card accent-purple"><h3>⏳ Init Container (Clase 1) en acción</h3><p>Sin <code>postgres-0</code> en <code>Ready</code>, el frontend espera en <code>Init:0/1</code>.</p></div>
+        <div class="card accent-yellow"><h3>🔑 Un solo lugar para las credenciales</h3><p>El frontend recibe el ConfigMap, <strong>no</strong> el Secret.</p></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide slide-demo">
+    <div class="demo-label">▶ Demo · despliegue completo</div>
+    <div class="demo-title">Un solo comando, nueve recursos</div>
+    <div class="cols" style="max-width:1150px">
+      <pre class="sm"><span class="cm"># Prerrequisito (Lab 11)</span>
+kubectl get pods -n kube-system | grep nfs
+kubectl get storageclass nfs-csi
+
+kubectl apply -f \
+  14-ejercicio-integrador-clase2/app-con-storage.yaml
+<span class="hi">namespace/clase2 created
+configmap/app-config created
+secret/db-secret created
+service/postgres-headless created
+service/postgres-service created
+statefulset.apps/postgres created
+deployment.apps/frontend created
+service/frontend-service created</span>
+
+kubectl get pods -n clase2 --watch</pre>
+      <div class="stack">
+        <pre class="sm"><span class="cm"># Orden esperado</span>
+postgres-0     0/1  ContainerCreating → <span class="hi">1/1 Running</span>
+frontend-xxx   0/1  <span style="color:var(--yellow)">Init:0/1</span>  → <span class="hi">1/1 Running</span>
+
+kubectl get all -n clase2
+kubectl get pvc -n clase2      <span class="cm"># pgdata-postgres-0</span>
+kubectl get pv | grep clase2
+
+<span class="cm"># Entrar por cualquier nodo</span>
+kubectl get nodes -o wide      <span class="cm"># INTERNAL-IP</span>
+curl http://&lt;IP-de-un-nodo&gt;:30091</pre>
+        <div class="callout success small"><strong>El noveno recurso</strong> no está en el archivo: el PVC <code>pgdata-postgres-0</code> lo crea el StatefulSet, y su PV lo crea el driver CSI.</div>
+        <div class="callout warn small">Sin acceso a los nodos: <code>kubectl port-forward svc/frontend-service 8080:80 -n clase2</code></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide slide-content">
+    <div class="slide-header">Retos · <span>Niveles 1 y 2</span></div>
+    <div class="cols">
+      <div class="card accent-blue"><h3>🔍 Nivel 1 — Exploración <span class="muted small">(todos)</span></h3>
+        <pre class="sm"><span class="cm"># ¿En qué nodo está postgres-0?</span>
+kubectl get pods -n clase2 -o wide
+<span class="cm"># ¿Cuántos PVCs y PVs se crearon?</span>
+kubectl get pvc -n clase2
+kubectl get pv
+<span class="cm"># ¿Qué hace el Init Container del frontend?</span>
+kubectl describe pod -n clase2 -l app=frontend \
+  | grep -A10 "Init Containers"
+<span class="cm"># ¿Qué variables tiene el frontend?</span>
+kubectl exec -n clase2 \
+  $(kubectl get pods -n clase2 -l app=frontend \
+    -o jsonpath='{.items[0].metadata.name}') \
+  -- env | grep -E "DB_|APP_"</pre>
+        <p class="small" style="margin-top:8px">✅ 1 PVC <code>pgdata-postgres-0</code> y su PV · init <code>wait-for-postgres</code> en <code>Terminated/Completed</code> · 4 variables, <strong>sin</strong> <code>DB_PASSWORD</code></p>
+      </div>
+      <div class="card accent-green"><h3>💾 Nivel 2 — Persistencia de PostgreSQL</h3>
+        <pre class="sm">kubectl exec -it postgres-0 -n clase2 -- \
+  psql -U admin -d bootcamp
+  CREATE TABLE registros (
+    id SERIAL PRIMARY KEY,
+    mensaje TEXT,
+    fecha TIMESTAMP DEFAULT NOW()
+  );
+  INSERT INTO registros (mensaje) VALUES
+    ('Dato persistente 1'), ('Dato persistente 2'),
+    ('Clase 2 - Storage!');
+  \q
+<span class="cm"># Borra el Pod (NO el StatefulSet)</span>
+kubectl delete pod postgres-0 -n clase2
+kubectl get pods -n clase2 --watch
+kubectl exec -it postgres-0 -n clase2 -- psql -U admin \
+  -d bootcamp -c "SELECT * FROM registros;"</pre>
+        <p class="small" style="margin-top:8px">✅ El Pod vuelve como <code>postgres-0</code> y el <code>SELECT</code> devuelve las <strong>3 filas</strong></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide slide-content">
+    <div class="slide-header">Retos · <span>Niveles 3 y 4</span></div>
+    <div class="cols">
+      <div class="card accent-purple"><h3>📈 Nivel 3 — Escalar el StatefulSet</h3>
+        <pre class="sm">kubectl scale statefulset postgres \
+  --replicas=2 -n clase2
+kubectl get pods -n clase2 --watch
+
+<span class="cm"># ¿Cuántos PVCs hay ahora?</span>
+kubectl get pvc -n clase2
+
+<span class="cm"># ¿postgres-1 tiene los datos de postgres-0?</span>
+kubectl exec postgres-1 -n clase2 -- psql -U admin \
+  -d bootcamp -c "SELECT * FROM registros;"</pre>
+        <p class="small" style="margin-top:8px">✅ Aparece <code>pgdata-postgres-1</code> · el <code>SELECT</code> falla con <em>relation "registros" does not exist</em>: cada Pod tiene su propio disco.</p>
+        <div class="callout info small" style="margin-top:8px">❓ <code>postgres-service</code> ahora reparte entre dos bases <strong>distintas</strong>. ¿Qué vería una app que se conecta por ahí? Regresa a 1 réplica antes del Nivel 4.</div>
+      </div>
+      <div class="card accent-red"><h3>💥 Nivel 4 — Desafío: la BD se cae</h3>
+        <pre class="sm"><span class="cm"># Simular la caída de la base de datos</span>
+kubectl scale statefulset postgres \
+  --replicas=0 -n clase2
+kubectl rollout restart deployment frontend -n clase2
+kubectl get pods -n clase2 --watch
+<span style="color:var(--yellow)">frontend-xxx   0/1   Init:0/1</span>   <span class="cm"># esperando</span>
+
+<span class="cm"># Levantar postgres de nuevo</span>
+kubectl scale statefulset postgres \
+  --replicas=1 -n clase2
+kubectl get pods -n clase2 --watch</pre>
+        <p class="small" style="margin-top:8px">✅ Los Pods nuevos se quedan en <code>Init:0/1</code> y avanzan solos a <code>Running</code> cuando <code>postgres-0</code> vuelve a estar <code>Ready</code>.</p>
+        <div class="callout info small" style="margin-top:8px">❓ Durante la espera, ¿<code>curl</code> al <code>:30091</code> responde? ¿Por qué siguen vivos los Pods viejos del frontend? ¿Y los datos de <code>registros</code>?</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ TROUBLESHOOTING ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">Troubleshooting de <span>storage</span></div>
+    <table style="font-size:14px">
+      <tr><th>Síntoma</th><th>Causa probable</th><th>Qué hacer</th></tr>
+      <tr><td>PVC en <span class="badge red">Pending</span></td><td>No hay PV compatible</td><td>Revisar <code>storageClassName</code>, <code>accessModes</code> y capacidad</td></tr>
+      <tr><td>PVC en <span class="badge red">Pending</span> con CSI</td><td>Driver no instalado o NFS inaccesible</td><td><code>kubectl get pods -n kube-system | grep nfs</code></td></tr>
+      <tr><td>PVC en <code>Terminating</code></td><td>Todavía hay Pods usándolo</td><td>Borrar primero los Pods</td></tr>
+      <tr><td>Pod en <code>ContainerCreating</code> con PVC</td><td>El nodo no puede montar NFS</td><td>Verificar <code>nfs-utils</code> y conectividad</td></tr>
+      <tr><td><code>Permission denied</code> en el volumen</td><td>Falta <code>no_root_squash</code> en el export</td><td>Revisar <code>/etc/exports</code> del servidor NFS</td></tr>
+      <tr><td>Pods del StatefulSet no arrancan</td><td>El PVC no se pudo crear</td><td>Revisar StorageClass y logs del driver</td></tr>
+      <tr><td>PV en <code>Released</code></td><td><code>reclaimPolicy: Retain</code></td><td><code>kubectl delete pv &lt;nombre&gt;</code> (o liberar el <code>claimRef</code>)</td></tr>
+    </table>
+    <pre class="sm" style="margin-top:14px">kubectl describe pvc &lt;nombre&gt;       <span class="cm"># eventos de binding</span>
+kubectl describe pv &lt;nombre&gt;        <span class="cm"># detalles del volumen</span>
+kubectl logs -n kube-system -l app=csi-nfs-controller -c nfs   <span class="cm"># logs del driver</span>
+showmount -e 192.168.109.210        <span class="cm"># exports del NFS, desde el master</span></pre>
+  </div>
+
+  <!-- ══ RESUMEN ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">Resumen de la <span>clase</span></div>
+    <table style="font-size:14px">
+      <tr><th>Recurso</th><th>Para qué sirve</th><th>Cuándo usarlo</th><th>Ejemplo del día</th></tr>
+      <tr><td><strong>emptyDir</strong></td><td>Compartir datos entre contenedores del mismo Pod</td><td class="muted">Sidecar, caché temporal</td><td><code>pod-emptydir</code></td></tr>
+      <tr><td><strong>hostPath</strong></td><td>Acceder a archivos del nodo</td><td class="muted">Agentes en DaemonSets</td><td><code>pod-hostpath</code>, <code>log-agent</code></td></tr>
+      <tr><td><strong>PV</strong></td><td>El disco real en el cluster</td><td class="muted">Lo crea el admin (o el driver)</td><td><code>pv-nfs-clase2</code></td></tr>
+      <tr><td><strong>PVC</strong></td><td>La solicitud de storage</td><td class="muted">El developer pide lo que necesita</td><td><code>pvc-bootcamp</code>, <code>pvc-dinamico</code></td></tr>
+      <tr><td><strong>StorageClass</strong></td><td>Automatizar la creación de PVs</td><td class="muted">Aprovisionamiento dinámico</td><td><code>nfs-csi</code></td></tr>
+      <tr><td><strong>NFS CSI Driver</strong></td><td>Aprovisionar en el servidor NFS</td><td class="muted">Storage compartido RWX</td><td><code>nfs.csi.k8s.io</code></td></tr>
+      <tr><td><strong>StatefulSet</strong></td><td>Apps con estado e identidad estable</td><td class="muted">BDs, Kafka, Zookeeper</td><td><code>postgres-0</code></td></tr>
+      <tr><td><strong>DaemonSet</strong></td><td>Un Pod por nodo</td><td class="muted">Logging, monitoreo, red</td><td><code>log-agent</code></td></tr>
+    </table>
+  </div>
+
+  <!-- ══ DECISIÓN ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">La decisión clave en <span>storage</span></div>
+    <div class="cols c3">
+      <div class="card accent-blue"><h3>① ¿Los datos deben sobrevivir al Pod?</h3>
+        <p><span class="badge red">NO</span> → <code>emptyDir</code> (o sin volumen)</p>
+        <p style="margin-top:10px"><span class="badge green">SÍ</span> → <strong>PVC</strong> con StorageClass</p>
+      </div>
+      <div class="card accent-purple"><h3>② ¿Varios Pods en distintos nodos necesitan los mismos datos?</h3>
+        <p><span class="badge red">NO</span> → <code>ReadWriteOnce</code> (RWO): disco de bloque, más rápido</p>
+        <p style="margin-top:10px"><span class="badge green">SÍ</span> → <code>ReadWriteMany</code> (RWX): NFS, Ceph…</p>
+      </div>
+      <div class="card accent-green"><h3>③ ¿Es una base de datos o una app con identidad?</h3>
+        <p><span class="badge green">SÍ</span> → <strong>StatefulSet</strong></p>
+        <p style="margin-top:10px"><span class="badge red">NO</span> → <strong>Deployment</strong></p>
+      </div>
+    </div>
+    <div class="callout info" style="margin-top:18px">Y una cuarta, de operación: <strong>¿qué pasa con los datos al borrar el PVC?</strong> <code>Delete</code> para desarrollo y datos temporales; <code>Retain</code> para producción y bases de datos.</div>
+  </div>
+
+  <!-- ══ PREGUNTAS ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">Preguntas de <span>cierre</span></div>
+    <ul class="step-list">
+      <li><span class="step-num purple">?</span><div><strong>¿Qué diferencia hay entre que se reinicie un contenedor y que se borre el Pod, para un <code>emptyDir</code>?</strong></div></li>
+      <li><span class="step-num purple">?</span><div><strong>Un PVC lleva cinco minutos en <code>Pending</code>: ¿cuáles son las tres cosas que revisas?</strong><br><span class="muted small">Pista: lo que debe coincidir para que haya binding.</span></div></li>
+      <li><span class="step-num purple">?</span><div><strong>¿Por qué un PV con <code>Retain</code> queda en <code>Released</code> y no vuelve a <code>Available</code>?</strong></div></li>
+      <li><span class="step-num purple">?</span><div><strong>Escalé PostgreSQL a 2 réplicas con un StatefulSet. ¿Ya tengo alta disponibilidad?</strong><br><span class="muted small">¿Qué viste en <code>postgres-1</code>?</span></div></li>
+      <li><span class="step-num purple">?</span><div><strong>¿Por qué el driver CSI de NFS usa un DaemonSet para <code>csi-nfs-node</code>?</strong></div></li>
+    </ul>
+  </div>
+
+  <!-- ══ CIERRE ══ -->
+  <!-- ═══ EJERCICIOS 2.5H — INICIO ═══ -->
+<div class="slide slide-content plan-25">
+  <div class="slide-header">Práctica guiada · <span>2.5 horas</span></div>
+  <table>
+    <tr><th>Min</th><th>Bloque</th><th>Qué se corre</th></tr>
+    <tr><td><span class="badge blue">15</span></td><td><strong>Cluster y NFS listos</strong></td>
+      <td><code>kubectl get sc</code> · <code>kubectl get pods -n kube-system | grep nfs</code> · <code>showmount -e 192.168.109.141</code></td></tr>
+    <tr><td><span class="badge blue">25</span></td><td><strong>Tipos de volumen</strong><div class="muted small">Lab 09</div></td>
+      <td><code>apply -f 09-storage-intro/</code> · <code>exec … -- sh -c 'date >> /datos/log'</code> · borrar el Pod y volver a leer</td></tr>
+    <tr><td><span class="badge blue">30</span></td><td><strong>PV y PVC estáticos</strong><div class="muted small">Lab 10</div></td>
+      <td><code>apply -f 10-pv-pvc/</code> · <code>get pv,pvc</code> → <code>Bound</code> · <code>describe pvc</code></td></tr>
+    <tr><td><span class="badge yellow">10</span></td><td><strong>Descanso</strong></td><td class="muted">No borrar nada todavía</td></tr>
+    <tr><td><span class="badge blue">25</span></td><td><strong>StorageClass dinámica</strong><div class="muted small">Lab 11 · nfs-csi</div></td>
+      <td><code>apply -f 11-storageclass-nfs-csi/</code> · <code>get pv -w</code> (aparece solo) · <code>describe pvc</code></td></tr>
+    <tr><td><span class="badge blue">25</span></td><td><strong>StatefulSet y DaemonSet</strong><div class="muted small">Labs 12 y 13</div></td>
+      <td><code>apply -f 12-statefulset/ -f 13-daemonset/</code> · <code>get pods -o wide</code> · <code>get pvc</code> (uno por réplica)</td></tr>
+    <tr><td><span class="badge green">20</span></td><td><strong>Integrador y ejercicios con cambio</strong><div class="muted small">Lab 14 + la siguiente diapositiva</div></td>
+      <td><code>apply -f 14-ejercicio-integrador-clase2/</code> · frontend + postgres + init container</td></tr>
+  </table>
+  <div class="callout info small" style="margin-top:12px">El storage se entiende rompiéndolo: los ejercicios de la siguiente diapositiva provocan a propósito un PVC en <code>Pending</code>, que es el error que más van a ver en la vida real.</div>
+</div>
+
+<div class="slide slide-content ej-25">
+  <div class="slide-header">Ejercicios con un cambio · <span>predice, aplica, explica</span></div>
+  <p class="muted small" style="margin-bottom:10px">Regla: escribe tu predicción <strong>antes</strong> de aplicar. Trabaja en el namespace <code>clase2</code> y usa siempre <code>describe</code> para leer los Events, no sólo <code>get</code>.</p>
+  <div class="cols c3">
+    <div class="card accent-yellow"><h3>1 · Pide más disco del que existe</h3>
+      <pre class="sm"><span class="cm"># en el PVC: 1Gi → 50Gi</span>
+kubectl apply -f 10-pv-pvc/02-pvc.yaml
+kubectl get pvc -n clase2</pre>
+      <div class="callout warn small">❓ ¿Queda <code>Bound</code> o <code>Pending</code>? ¿Qué dice el Event exactamente?</div>
+      <p class="muted small">Y el Pod: ¿<code>Pending</code> o <code>ContainerCreating</code>? ¿Por qué ése?</p>
+    </div>
+    <div class="card accent-purple"><h3>2 · Cambia el modo de acceso</h3>
+      <pre class="sm"><span class="cm"># PVC: ReadWriteOnce → ReadWriteMany</span>
+<span class="cm"># con el PV estático en RWO</span>
+kubectl describe pvc -n clase2</pre>
+      <div class="callout info small">❓ El tamaño alcanza, pero no enlaza. ¿Qué tres cosas tienen que coincidir entre PV y PVC?</div>
+      <p class="muted small">Pista: capacidad, <code>accessModes</code> y <code>storageClassName</code></p>
+    </div>
+    <div class="card accent-blue"><h3>3 · Inventa una StorageClass</h3>
+      <pre class="sm"><span class="cm"># storageClassName: nfs-csi → nfs-rapido</span>
+kubectl apply -f 11-storageclass-nfs-csi/02-pvc-dinamico.yaml
+kubectl get pvc,pv -n clase2</pre>
+      <div class="callout warn small">❓ ¿Se crea el PV? ¿Quién debía crearlo y por qué no lo hizo?</div>
+      <p class="muted small">Comprueba: <code>kubectl get sc</code> · <code>describe pvc</code></p>
+    </div>
+  </div>
+  <div class="cols" style="margin-top:14px">
+    <div class="card accent-green"><h3>4 · ¿Los datos sobreviven al PVC?</h3>
+      <pre class="sm">kubectl exec postgres-0 -n clase2 -- psql -U admin -d bootcamp \
+  -c "INSERT INTO registros (mensaje) VALUES ('antes de borrar');"
+kubectl delete statefulset postgres -n clase2   <span class="cm"># sin borrar el PVC</span>
+kubectl apply -f 12-statefulset/01-statefulset-postgres.yaml
+kubectl exec postgres-0 -n clase2 -- psql -U admin -d bootcamp -c "SELECT * FROM registros;"</pre>
+      <div class="callout info small">❓ ¿Vuelven las filas? Ahora repite borrando también el PVC <code>pgdata-postgres-0</code>. ¿Qué cambia y por qué el <code>reclaimPolicy</code> decide el final de la historia?</div>
+    </div>
+    <div class="card accent-red"><h3>5 · Un DaemonSet y un nodo marcado</h3>
+      <pre class="sm">kubectl cordon worker03
+kubectl rollout restart daemonset/log-agent -n clase2
+kubectl get pods -n clase2 -o wide -l app=log-agent</pre>
+      <div class="callout warn small">❓ ¿Sigue habiendo un Pod en <code>worker03</code>? ¿<code>cordon</code> desaloja o sólo impide programar? ¿Qué haría <code>drain</code>?</div>
+      <p class="muted small">Al terminar: <code>kubectl uncordon worker03</code></p>
+    </div>
+  </div>
+</div>
+<!-- ═══ EJERCICIOS 2.5H — FIN ═══ -->
+
+<div class="slide slide-close" style="background: radial-gradient(ellipse at 50% 40%, #0e2a1a 0%, var(--bg) 70%);">
+    <div class="close-icon">💾</div>
+    <h2>Clase 2 completada</h2>
+    <p style="color:var(--muted); font-size:18px; margin-bottom:28px;">Almacenamiento persistente en Kubernetes</p>
+    <div class="cols" style="max-width:900px; gap:16px;">
+      <div class="card accent-green">
+        <h3>🧹 Limpieza final</h3>
+        <pre class="sm"><span class="cm"># namespace clase2, recursos y PVCs de
+# bootcamp, PVs Released/Available</span>
+bash limpieza-clase2.sh
+kubectl get pv</pre>
+        <p class="small" style="margin-top:8px">El driver CSI y la StorageClass <code>nfs-csi</code> se quedan instalados.</p>
+      </div>
+      <div class="card accent-blue">
+        <h3>➡️ Tarea para la próxima clase</h3>
+        <p style="font-size:14px">① ¿Cómo expondrías la app al exterior con SSL/TLS? <span class="muted">→ Ingress Controller</span><br>② ¿Cómo se escala sola según la carga? <span class="muted">→ HPA</span></p>
+        <p class="small" style="margin-top:8px"><strong>Próxima clase:</strong> Observabilidad — Prometheus, Loki y Tempo</p>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /deck -->
+
+<nav class="nav">
+  <button onclick="prev()">← Prev</button>
+  <span id="counter">1 / 1</span>
+  <button onclick="next()">Next →</button>
+  <a class="navlink" href="index.html" title="Índice del bootcamp">🏠 Inicio</a>
+  <a class="navlink" href="evaluacion/examen-modulo1.html" target="_blank" rel="noopener" title="Examen práctico del Módulo 1">📝 Examen</a>
+  <a class="navlink alt" href="evaluacion/resultados.html" target="_blank" rel="noopener" title="Resultados del examen del Módulo 1">📊 Resultados</a>
+  <span style="margin-left:8px; font-size:11px; opacity:.5">← → o espacio</span>
+</nav>
+
+<script>
+  const slides = document.querySelectorAll('.slide');
+  let cur = 0;
+  function show(n) {
+    slides[cur].classList.remove('active');
+    cur = Math.max(0, Math.min(n, slides.length - 1));
+    slides[cur].classList.add('active');
+    document.getElementById('counter').textContent = (cur + 1) + ' / ' + slides.length;
+    document.getElementById('progress').style.width = ((cur + 1) / slides.length * 100) + '%';
+  }
+  function next() { show(cur + 1); }
+  function prev() { show(cur - 1); }
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); next(); }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); prev(); }
+    if (e.key === 'Home') show(0);
+    if (e.key === 'End') show(slides.length - 1);
+  });
+  let tx = 0;
+  document.addEventListener('touchstart', e => { tx = e.touches[0].clientX; });
+  document.addEventListener('touchend', e => {
+    const dx = e.changedTouches[0].clientX - tx;
+    if (Math.abs(dx) > 50) dx < 0 ? next() : prev();
+  });
+  show(0);
+</script>
+</body>
+</html>

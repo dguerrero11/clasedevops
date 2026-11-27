@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Clase 5 — Trazas distribuidas y NetworkPolicy</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --border: #30363d;
+    --accent: #238636;
+    --accent2: #1f6feb;
+    --accent3: #a371f7;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --yellow: #d29922;
+    --red: #da3633;
+    --cyan: #39c5cf;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* ── SLIDE CONTAINER ── */
+  .deck { width: 100vw; height: 100vh; position: relative; }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 48px 64px;
+    opacity: 0;
+    transition: opacity .35s ease;
+  }
+  .slide.active { display: flex; opacity: 1; }
+
+  /* ── NAVIGATION ── */
+  .nav {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: rgba(22,27,34,.9);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 8px 20px;
+    font-size: 13px;
+    color: var(--muted);
+    backdrop-filter: blur(8px);
+    z-index: 100;
+  }
+  .nav button {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 4px 14px;
+    cursor: pointer;
+    font-size: 14px;
+    transition: background .2s;
+  }
+  .nav button:hover { background: var(--accent2); border-color: var(--accent2); }
+
+  .progress {
+    position: fixed;
+    top: 0; left: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--accent2), var(--accent3));
+    transition: width .3s ease;
+    z-index: 200;
+  }
+
+  /* ── SLIDE TYPES ── */
+
+  /* COVER */
+  .slide-cover { background: radial-gradient(ellipse at 60% 40%, #0e2a4d 0%, var(--bg) 70%); }
+  .slide-cover .eyebrow {
+    font-size: 13px; letter-spacing: .12em; text-transform: uppercase;
+    color: var(--accent2); margin-bottom: 16px; font-weight: 600;
+  }
+  .slide-cover h1 {
+    font-size: clamp(32px, 5vw, 58px);
+    font-weight: 800;
+    line-height: 1.1;
+    text-align: center;
+    margin-bottom: 20px;
+  }
+  .slide-cover h1 span { color: var(--accent2); }
+  .slide-cover .subtitle {
+    font-size: 18px; color: var(--muted); text-align: center; max-width: 640px;
+  }
+  .slide-cover .tags { display: flex; gap: 10px; margin-top: 32px; flex-wrap: wrap; justify-content: center; }
+  .tag {
+    background: rgba(31,111,235,.15);
+    border: 1px solid rgba(31,111,235,.4);
+    color: var(--accent2);
+    padding: 4px 14px; border-radius: 999px; font-size: 13px;
+  }
+  .tag.green { background: rgba(35,134,54,.15); border-color: rgba(35,134,54,.4); color: var(--accent); }
+  .tag.purple { background: rgba(163,113,247,.15); border-color: rgba(163,113,247,.4); color: var(--accent3); }
+  .tag.yellow { background: rgba(210,153,34,.15); border-color: rgba(210,153,34,.4); color: var(--yellow); }
+
+  /* SECTION DIVIDER */
+  .slide-section {
+    background: linear-gradient(135deg, #0e1e3d 0%, var(--bg) 100%);
+    text-align: center;
+  }
+  .slide-section .section-num {
+    font-size: 80px; font-weight: 900; line-height: 1;
+    background: linear-gradient(135deg, var(--accent2), var(--accent3));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    margin-bottom: 12px;
+  }
+  .slide-section h2 { font-size: clamp(28px, 4vw, 48px); font-weight: 800; margin-bottom: 12px; }
+  .slide-section p { color: var(--muted); font-size: 18px; }
+
+  /* CONTENT */
+  .slide-content { align-items: flex-start; }
+  .slide-content .slide-header {
+    font-size: clamp(22px, 3vw, 36px); font-weight: 700;
+    margin-bottom: 32px; width: 100%;
+    border-bottom: 2px solid var(--border);
+    padding-bottom: 16px;
+  }
+  .slide-content .slide-header span { color: var(--accent2); }
+
+  /* TWO COLUMNS */
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; width: 100%; }
+  .cols.c3 { grid-template-columns: 1fr 1fr 1fr; }
+
+  /* CARDS */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+  }
+  .card h3 { font-size: 16px; font-weight: 700; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+  .card p, .card li { font-size: 15px; color: var(--muted); line-height: 1.7; }
+  .card ul { padding-left: 18px; }
+  .card.accent-blue { border-top: 3px solid var(--accent2); }
+  .card.accent-green { border-top: 3px solid var(--accent); }
+  .card.accent-purple { border-top: 3px solid var(--accent3); }
+  .card.accent-yellow { border-top: 3px solid var(--yellow); }
+
+  /* LIST */
+  .step-list { list-style: none; width: 100%; }
+  .step-list li {
+    display: flex; align-items: flex-start; gap: 16px;
+    padding: 14px 0; border-bottom: 1px solid var(--border);
+    font-size: 16px; line-height: 1.5;
+  }
+  .step-list li:last-child { border: none; }
+  .step-num {
+    min-width: 32px; height: 32px;
+    background: var(--accent2); border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700; color: #fff;
+    flex-shrink: 0;
+  }
+  .step-num.green { background: var(--accent); }
+  .step-num.purple { background: var(--accent3); }
+
+  /* CODE */
+  pre {
+    background: #010409;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 24px;
+    font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+    font-size: 14px;
+    line-height: 1.7;
+    overflow-x: auto;
+    width: 100%;
+    color: #e6edf3;
+  }
+  .kw { color: #ff7b72; }
+  .str { color: #a5d6ff; }
+  .cm { color: var(--muted); font-style: italic; }
+  .hi { color: var(--accent); font-weight: 600; }
+  .hi2 { color: var(--accent2); font-weight: 600; }
+  .hi3 { color: var(--accent3); }
+
+  /* FLOW DIAGRAM */
+  .flow {
+    display: flex; align-items: center; gap: 0;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px 24px; width: 100%;
+    flex-wrap: wrap; justify-content: center;
+  }
+  .flow-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 18px;
+    text-align: center;
+    font-size: 14px; font-weight: 600;
+    min-width: 110px;
+  }
+  .flow-box .icon { font-size: 22px; display: block; margin-bottom: 4px; }
+  .flow-box.blue { border-color: var(--accent2); color: var(--accent2); }
+  .flow-box.green { border-color: var(--accent); color: var(--accent); }
+  .flow-box.purple { border-color: var(--accent3); color: var(--accent3); }
+  .flow-box.yellow { border-color: var(--yellow); color: var(--yellow); }
+  .flow-arrow { color: var(--muted); font-size: 22px; margin: 0 4px; }
+
+  /* BADGE */
+  .badge {
+    display: inline-block; padding: 3px 12px; border-radius: 999px;
+    font-size: 12px; font-weight: 700;
+  }
+  .badge.blue { background: rgba(31,111,235,.2); color: var(--accent2); border: 1px solid rgba(31,111,235,.4); }
+  .badge.green { background: rgba(35,134,54,.2); color: var(--accent); border: 1px solid rgba(35,134,54,.4); }
+  .badge.red { background: rgba(218,54,51,.2); color: var(--red); border: 1px solid rgba(218,54,51,.4); }
+
+  /* CALLOUT */
+  .callout {
+    width: 100%;
+    border-radius: 10px;
+    padding: 16px 20px;
+    font-size: 15px;
+    line-height: 1.6;
+    margin: 8px 0;
+  }
+  .callout.info { background: rgba(31,111,235,.1); border-left: 4px solid var(--accent2); }
+  .callout.warn { background: rgba(210,153,34,.1); border-left: 4px solid var(--yellow); }
+  .callout.success { background: rgba(35,134,54,.1); border-left: 4px solid var(--accent); }
+  .callout.danger { background: rgba(218,54,51,.1); border-left: 4px solid var(--red); }
+  .callout strong { font-weight: 700; }
+
+  /* BIG QUESTION */
+  .big-q {
+    font-size: clamp(22px, 3.5vw, 42px);
+    font-weight: 800;
+    text-align: center;
+    color: var(--accent2);
+    line-height: 1.3;
+    max-width: 800px;
+    margin-bottom: 24px;
+  }
+
+  /* DEMO SLIDE */
+  .slide-demo { background: radial-gradient(ellipse at 30% 70%, #0e2a1a 0%, var(--bg) 70%); }
+  .demo-label {
+    font-size: 13px; letter-spacing: .15em; text-transform: uppercase;
+    color: var(--accent); font-weight: 700; margin-bottom: 16px;
+  }
+  .demo-title { font-size: clamp(28px, 4vw, 48px); font-weight: 800; margin-bottom: 24px; text-align: center; }
+
+  /* TABLE */
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th { background: var(--surface); color: var(--muted); font-weight: 600;
+       text-align: left; padding: 10px 16px; border-bottom: 2px solid var(--border); }
+  td { padding: 12px 16px; border-bottom: 1px solid var(--border); }
+  tr:last-child td { border: none; }
+  tr:hover td { background: rgba(255,255,255,.02); }
+
+  /* CLOSE SLIDE */
+  .slide-close { text-align: center; }
+  .close-icon { font-size: 64px; margin-bottom: 16px; }
+  .slide-close h2 { font-size: 36px; font-weight: 800; margin-bottom: 12px; }
+
+  /* KEYBOARD HINT */
+  .kbd {
+    display: inline-block;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 7px;
+    font-size: 12px;
+    font-family: monospace;
+  }
+
+  /* ── Botones de evaluación en la barra ── */
+  .nav a.navlink {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 4px 12px;
+    font-size: 13px;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background .2s, border-color .2s;
+  }
+  .nav a.navlink:hover { background: var(--accent); border-color: var(--accent); }
+  .nav a.navlink.alt:hover { background: var(--accent3, var(--accent2)); border-color: var(--accent3, var(--accent2)); }
+  /* EVAL-CSS-INICIO */
+  /* ── Botones de evaluación en la barra ── */
+  .nav a.navlink {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 4px 12px;
+    font-size: 13px;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background .2s, border-color .2s;
+  }
+  .nav a.navlink:hover { background: var(--accent); border-color: var(--accent); }
+  .nav a.navlink.alt:hover { background: var(--accent3, var(--accent2)); border-color: var(--accent3, var(--accent2)); }
+
+  /* ── Diapositivas de práctica y ejercicios (2.5 h) ── */
+  .plan-25 table, .plan-25 .tbl { table-layout: fixed; width: 100%; }
+  .plan-25 table th, .plan-25 table td { overflow-wrap: anywhere; }
+  .plan-25 table td:first-child, .plan-25 table th:first-child { width: 76px; }
+  .plan-25 table td:nth-child(2) { width: 24%; }
+  .plan-25 .tbl td:nth-child(3), .plan-25 .tbl th:nth-child(3) { width: 74px; }
+  .plan-25 code { white-space: normal; overflow-wrap: anywhere; }
+  .ej-25 .cols, .ej-25 .g2, .ej-25 .col { min-width: 0; gap: 16px; }
+  .ej-25 .card { min-width: 0; padding: 16px 18px; }
+  .ej-25 .card h3 { font-size: 15px; margin-bottom: 8px; }
+  .ej-25 pre { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere;
+    font-size: 12px; line-height: 1.5; padding: 10px 12px; }
+  .ej-25 .callout, .ej-25 .note { padding: 8px 12px; }
+  /* EVAL-CSS-FIN */
+</style>
+</head>
+<body>
+
+<div class="progress" id="progress"></div>
+
+<div class="deck" id="deck">
+
+  <!-- ══ 1 — PORTADA ══ -->
+  <div class="slide slide-cover active">
+    <div class="eyebrow">Bootcamp Kubernetes · Clase 5 de 5</div>
+    <h1>Trazas distribuidas y<br><span>seguridad de red</span></h1>
+    <p class="subtitle">Dónde tardó una petición que pasó por tres servicios, y cómo cerrar el tráfico que nadie debería poder hacer.</p>
+    <div class="tags">
+      <span class="tag purple">OpenTelemetry</span>
+      <span class="tag">Jaeger</span>
+      <span class="tag green">Tempo</span>
+      <span class="tag yellow">NetworkPolicy</span>
+      <span class="tag">Canal CNI</span>
+      <span class="tag purple">zero-trust</span>
+    </div>
+  </div>
+
+  <!-- ══ 2 — AGENDA ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">Ruta de la <span>clase</span></div>
+    <table>
+      <tr><th>Parte</th><th>Tema</th><th>Pregunta que responde</th></tr>
+      <tr><td><span class="badge purple">01</span></td><td><strong>La tercera señal</strong></td><td class="muted">Las métricas dicen cuánto y los logs qué pasó. ¿Dónde se fue el tiempo?</td></tr>
+      <tr><td><span class="badge purple">02</span></td><td><strong>Jaeger</strong></td><td class="muted">¿Dónde se guardan y se ven las trazas?</td></tr>
+      <tr><td><span class="badge purple">03</span></td><td><strong>Instrumentar la app</strong></td><td class="muted">¿Quién genera los spans y cómo llegan al colector?</td></tr>
+      <tr><td><span class="badge green">04</span></td><td><strong>Tempo en Grafana</strong></td><td class="muted">¿Cómo se enlazan logs, métricas y trazas en un solo lugar?</td></tr>
+      <tr><td><span class="badge yellow">05</span></td><td><strong>La red plana</strong></td><td class="muted">¿Quién puede hablar hoy con la base de datos? Todos.</td></tr>
+      <tr><td><span class="badge yellow">06</span></td><td><strong>NetworkPolicy</strong></td><td class="muted">¿Cómo se declara el único tráfico permitido?</td></tr>
+      <tr><td><span class="badge red">07</span></td><td><strong>El orden correcto</strong></td><td class="muted">¿Por qué aplicar el deny primero tumba la aplicación?</td></tr>
+    </table>
+    <div class="callout info small" style="margin-top:14px">Los manifiestos de toda la clase están en <code>k8s-labs/tracing-network/</code>. El stack de monitoreo de la clase 3 debe estar corriendo: Jaeger y Tempo viven en el namespace <code>monitoring</code>.</div>
+  </div>
+
+  <!-- ══ 3 — SECCIÓN 1 ══ -->
+  <div class="slide slide-section">
+    <div class="section-num">01</div>
+    <h2>La tercera <span>señal</span></h2>
+    <p>Métricas, logs y trazas. Las dos primeras ya están desde la clase 3.</p>
+  </div>
+
+  <!-- ══ 4 — POR QUÉ TRAZAS ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">Una petición lenta y <span>tres servicios</span></div>
+    <div class="cols c3">
+      <div class="card accent-blue"><h3>📊 Lo que dice la métrica</h3>
+        <p class="small">La latencia del endpoint <code>/api/productos</code> subió de 120 ms a 1.4 s.</p>
+        <div class="callout info small" style="margin-top:10px">Sabes <strong>que</strong> está lento. No sabes dónde.</div>
+      </div>
+      <div class="card accent-green"><h3>📄 Lo que dice el log</h3>
+        <p class="small">Tres líneas en tres Pods distintos, cada una con su hora, sin nada que las relacione entre sí.</p>
+        <div class="callout info small" style="margin-top:10px">Sabes <strong>qué</strong> pasó en cada pieza. No sabes si fue la misma petición.</div>
+      </div>
+      <div class="card accent-purple"><h3>🔗 Lo que dice la traza</h3>
+        <p class="small">Un solo árbol: frontend 15 ms → backend 42 ms → <strong>mysql 1.3 s</strong>. Con el query que tardó.</p>
+        <div class="callout success small" style="margin-top:10px">Sabes <strong>dónde</strong> se fue el tiempo, en un clic.</div>
+      </div>
+    </div>
+    <div class="cols" style="margin-top:16px">
+      <div class="card accent-yellow"><h3>Vocabulario mínimo</h3>
+        <ul class="step-list">
+          <li><span class="step-num">1</span><div><strong>Span</strong>: una operación con inicio, fin y atributos. Un query, una llamada HTTP.</div></li>
+          <li><span class="step-num">2</span><div><strong>Traza</strong>: el árbol de spans de una misma petición, unido por el <code>trace_id</code>.</div></li>
+          <li><span class="step-num">3</span><div><strong>Contexto</strong>: el <code>trace_id</code> viaja entre servicios en la cabecera <code>traceparent</code>, estándar W3C.</div></li>
+        </ul>
+      </div>
+      <div class="card accent-red"><h3>Por eso una traza no se improvisa</h3>
+        <p class="small">La métrica y el log salen solos del sistema: node-exporter lee <code>/proc</code>, promtail lee <code>/var/log</code>. Nadie puede adivinar desde fuera qué llamada causó cuál.</p>
+        <div class="callout warn small" style="margin-top:10px">La traza la produce <strong>la aplicación</strong>. Si la app no está instrumentada, no hay trazas que recolectar: no existe un exportador mágico.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ 5 — SECCIÓN 2 ══ -->
+  <div class="slide slide-section">
+    <div class="section-num">02</div>
+    <h2>Jaeger</h2>
+    <p>El colector y la interfaz donde se buscan las trazas · <code>tracing-network/</code></p>
+  </div>
+
+  <!-- ══ 6 — JAEGER ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">Desplegar <span>Jaeger</span></div>
+    <div class="cols">
+      <pre class="sm">kubectl apply -f tracing-network/jaeger-deployment.yaml
+kubectl apply -f tracing-network/jaeger-service.yaml
+
+kubectl get pods -n monitoring -l app=jaeger
+kubectl get svc -n monitoring jaeger
+
+<span class="cm"># UI: http://192.168.109.142:30686</span>
+<span class="cm"># estará vacía hasta que la app envíe trazas</span></pre>
+      <div>
+        <div class="card accent-purple"><h3>🔎 all-in-one, a propósito</h3>
+          <ul class="step-list">
+            <li><span class="step-num">·</span><div><code>jaegertracing/all-in-one:1.52</code>: colector, almacenamiento y UI en un Pod.</div></li>
+            <li><span class="step-num">·</span><div><code>COLLECTOR_OTLP_ENABLED=true</code>: acepta OTLP, el formato estándar.</div></li>
+            <li><span class="step-num">·</span><div>Puertos: <code>16686</code> UI · <code>4317</code> OTLP gRPC · <code>4318</code> OTLP HTTP · <code>9411</code> Zipkin.</div></li>
+            <li><span class="step-num">·</span><div>Service NodePort: la UI sale en <code>30686</code>.</div></li>
+          </ul>
+        </div>
+        <div class="callout warn small" style="margin-top:12px">⚠️ <code>SPAN_STORAGE_TYPE: memory</code> con <code>MEMORY_MAX_TRACES: 10000</code>. Si el Pod se reinicia, las trazas se pierden. Es una decisión de laboratorio, no de producción: ahí va Elasticsearch o Cassandra detrás.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ 7 — SECCIÓN 3 ══ -->
+  <div class="slide slide-section">
+    <div class="section-num">03</div>
+    <h2>Instrumentar la <span>aplicación</span></h2>
+    <p>OpenTelemetry: el SDK que crea los spans y los manda al colector</p>
+  </div>
+
+  <!-- ══ 8 — OTEL CÓDIGO ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">El SDK, en <span>dos lenguajes</span></div>
+    <div class="cols">
+      <div class="card accent-green"><h3>🐍 Python · FastAPI</h3>
+        <pre class="sm">pip install opentelemetry-api opentelemetry-sdk \
+  opentelemetry-exporter-otlp-proto-grpc \
+  opentelemetry-instrumentation-fastapi</pre>
+        <pre class="sm" style="margin-top:8px">provider = TracerProvider()
+exporter = OTLPSpanExporter(
+    endpoint=os.getenv(<span class="str">"OTEL_EXPORTER_OTLP_ENDPOINT"</span>,
+        <span class="str">"http://jaeger.monitoring.svc:4317"</span>),
+    insecure=<span class="kw">True</span>)
+provider.add_span_processor(BatchSpanProcessor(exporter))
+trace.set_tracer_provider(provider)
+FastAPIInstrumentor.instrument_app(app)</pre>
+      </div>
+      <div class="card accent-yellow"><h3>🟨 Node.js · Express</h3>
+        <pre class="sm">npm install @opentelemetry/api @opentelemetry/sdk-node \
+  @opentelemetry/exporter-trace-otlp-grpc \
+  @opentelemetry/instrumentation-express</pre>
+        <pre class="sm" style="margin-top:8px"><span class="kw">const</span> sdk = <span class="kw">new</span> NodeSDK({
+  traceExporter: <span class="kw">new</span> OTLPTraceExporter({
+    url: process.env.OTEL_EXPORTER_OTLP_ENDPOINT }),
+  instrumentations: [<span class="kw">new</span> HttpInstrumentation(),
+                     <span class="kw">new</span> ExpressInstrumentation()],
+  serviceName: process.env.OTEL_SERVICE_NAME });
+sdk.start();</pre>
+        <div class="callout warn small" style="margin-top:10px">En Node, <code>tracing.js</code> se carga <strong>antes</strong> que todo lo demás, o las librerías ya quedaron sin instrumentar.</div>
+      </div>
+    </div>
+    <div class="callout info small" style="margin-top:14px">La instrumentación automática envuelve el framework y el cliente HTTP: cada request entrante abre un span y cada llamada saliente propaga el <code>trace_id</code>. El código de negocio no se toca.</div>
+  </div>
+
+  <!-- ══ 9 — DEPLOYMENT + TRÁFICO ══ -->
+  <div class="slide slide-demo">
+    <div class="demo-label">🔥 Demo 1</div>
+    <div class="demo-title">Del Deployment al <span>flamegraph</span></div>
+    <div class="cols">
+      <pre class="sm"><span class="cm"># En el Deployment de la app</span>
+<span class="kw">env:</span>
+  - <span class="kw">name:</span> OTEL_EXPORTER_OTLP_ENDPOINT
+    <span class="kw">value:</span> <span class="str">"http://jaeger.monitoring.svc:4317"</span>
+  - <span class="kw">name:</span> OTEL_SERVICE_NAME
+    <span class="kw">value:</span> <span class="str">"mi-tienda-backend"</span>
+  - <span class="kw">name:</span> OTEL_TRACES_EXPORTER
+    <span class="kw">value:</span> <span class="str">"otlp"</span>
+
+kubectl apply -f k8s/deployment.yaml
+kubectl rollout status deployment/mi-tienda</pre>
+      <div>
+        <pre class="sm"><span class="cm"># Generar tráfico real</span>
+for i in {1..10}; do
+  curl -s http://192.168.109.143:31080/api/productos &gt; /dev/null
+done</pre>
+        <div class="card accent-purple" style="margin-top:12px"><h3>En la UI de Jaeger</h3>
+          <ul class="step-list">
+            <li><span class="step-num">1</span><div>Service: <code>mi-tienda-backend</code> → <strong>Find Traces</strong></div></li>
+            <li><span class="step-num">2</span><div>Clic en una traza: cada barra es un span, su ancho es el tiempo</div></li>
+            <li><span class="step-num">3</span><div>Abrir el span más ancho: ahí están los atributos, el query y el error si lo hubo</div></li>
+          </ul>
+        </div>
+        <div class="callout info small" style="margin-top:10px">❓ Para la clase: ¿por qué la primera petición casi siempre aparece más lenta que las nueve siguientes?</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ 10 — TEMPO ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">Tempo: las trazas <span>dentro de Grafana</span></div>
+    <div class="cols">
+      <pre class="sm">kubectl apply -f tracing-network/tempo-pvc.yaml
+kubectl apply -f tracing-network/tempo-configmap.yaml
+kubectl apply -f tracing-network/tempo-deployment.yaml
+kubectl apply -f tracing-network/tempo-service.yaml
+
+<span class="cm"># Grafana → Data Sources → Tempo</span>
+<span class="cm"># URL: http://tempo.monitoring.svc:3200</span>
+
+<span class="cm"># Explore → Tempo → TraceQL</span>
+{.service.name=<span class="str">"mi-tienda-backend"</span>}</pre>
+      <div class="card accent-green"><h3>Por qué vale la pena además de Jaeger</h3>
+        <ul class="step-list">
+          <li><span class="step-num">·</span><div><strong>PVC <code>nfs-csi</code></strong>: las trazas sobreviven al reinicio, a diferencia del almacenamiento en memoria de Jaeger.</div></li>
+          <li><span class="step-num">·</span><div><strong>Un solo lugar</strong>: del log en Loki a la traza y de la traza a las métricas del servicio, sin cambiar de pestaña.</div></li>
+          <li><span class="step-num">·</span><div><strong>Ya estaba</strong>: Tempo se instaló en el paso 6 de la clase 3. Aquí sólo se le enchufa la app.</div></li>
+        </ul>
+        <div class="callout info small" style="margin-top:10px">Jaeger para depurar hoy, con su UI especializada. Tempo para conservar y correlacionar.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ 11 — SECCIÓN 4 ══ -->
+  <div class="slide slide-section">
+    <div class="section-num">05</div>
+    <h2>La red <span>plana</span></h2>
+    <p>Por omisión, en Kubernetes cualquier Pod habla con cualquier Pod</p>
+  </div>
+
+  <!-- ══ 12 — EL PROBLEMA ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">Antes y <span>después</span></div>
+    <div class="cols">
+      <div class="card accent-red"><h3>❌ Hoy: red plana</h3>
+        <pre class="sm">frontend  ──►  backend  ──►  mysql   <span class="cm">← ok</span>
+frontend  ───────────────►  mysql   <span class="cm">← no debería</span>
+attacker  ──►  backend              <span class="cm">← no debería</span></pre>
+        <pre class="sm" style="margin-top:10px">kubectl run attacker --image=busybox --rm -it -- sh
+<span class="cm"># desde dentro del cluster, sin credenciales:</span>
+nc -zv mysql 3306        <span class="cm"># funciona</span>
+nc -zv backend-svc 8080  <span class="cm"># funciona</span></pre>
+        <div class="callout danger small" style="margin-top:10px">Un Pod comprometido en cualquier namespace llega a la base de datos de todos.</div>
+      </div>
+      <div class="card accent-green"><h3>✅ Después: sólo lo declarado</h3>
+        <pre class="sm">frontend  ──►  backend  ──►  mysql   <span class="cm">← reglas explícitas</span>
+frontend  ───────────────►  mysql   <span class="cm">← bloqueado</span>
+attacker  ──►  backend              <span class="cm">← bloqueado</span>
+prometheus ──► pods                 <span class="cm">← regla de scrape</span>
+cualquier pod ──► DNS :53           <span class="cm">← regla crítica</span></pre>
+        <div class="callout warn small" style="margin-top:10px">⚠️ <strong>Flannel no aplica NetworkPolicy.</strong> El objeto se crea, <code>kubectl get networkpolicy</code> lo lista y no bloquea nada. Hace falta un CNI que las implemente: en este cluster, Canal.</div>
+        <pre class="sm" style="margin-top:10px">kubectl get pods -n kube-system | grep flannel
+kubectl apply -f https://raw.githubusercontent.com/projectcalico/\
+calico/v3.27.0/manifests/canal.yaml
+kubectl get pods -n kube-system --watch | grep canal</pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ 13 — SECCIÓN 5 ══ -->
+  <div class="slide slide-section">
+    <div class="section-num">06</div>
+    <h2>Anatomía de una <span>NetworkPolicy</span></h2>
+    <p>A quién aplica, en qué dirección y qué deja pasar</p>
+  </div>
+
+  <!-- ══ 14 — LOS YAML ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">Los cinco manifiestos de <span>la clase</span></div>
+    <div class="cols c3">
+      <div class="card accent-red"><h3>default-deny-all</h3>
+        <pre class="sm"><span class="kw">spec:</span>
+  <span class="kw">podSelector:</span> {}
+  <span class="kw">policyTypes:</span>
+    - Ingress
+    - Egress</pre>
+        <p class="muted small" style="margin-top:8px"><code>podSelector: {}</code> son <strong>todos</strong> los Pods del namespace. Sin reglas <code>ingress</code> ni <code>egress</code>, no pasa nada.</p>
+      </div>
+      <div class="card accent-yellow"><h3>allow-dns</h3>
+        <pre class="sm"><span class="kw">podSelector:</span> {}
+<span class="kw">policyTypes:</span> [Egress]
+<span class="kw">egress:</span>
+  - <span class="kw">ports:</span>
+      - {<span class="kw">protocol:</span> UDP, <span class="kw">port:</span> 53}
+      - {<span class="kw">protocol:</span> TCP, <span class="kw">port:</span> 53}</pre>
+        <div class="callout danger small" style="margin-top:8px">La más olvidada. Sin ella, los Pods no resuelven nombres y la app se cae aunque el resto de reglas sea correcto.</div>
+      </div>
+      <div class="card accent-blue"><h3>allow-frontend-to-backend</h3>
+        <pre class="sm"><span class="kw">podSelector:</span>
+  <span class="kw">matchLabels:</span> {<span class="kw">app:</span> backend}
+<span class="kw">policyTypes:</span> [Ingress]
+<span class="kw">ingress:</span>
+  - <span class="kw">from:</span>
+      - <span class="kw">podSelector:</span>
+          <span class="kw">matchLabels:</span> {<span class="kw">app:</span> frontend}
+    <span class="kw">ports:</span> [{<span class="kw">protocol:</span> TCP, <span class="kw">port:</span> 8080}]</pre>
+      </div>
+    </div>
+    <div class="cols" style="margin-top:14px">
+      <div class="card accent-purple"><h3>allow-backend-to-db · allow-prometheus-scrape</h3>
+        <pre class="sm"><span class="cm"># sólo el backend entra a mysql:3306</span>
+<span class="kw">podSelector:</span> {<span class="kw">matchLabels:</span> {<span class="kw">app:</span> mysql}}
+<span class="kw">ingress:</span> [{<span class="kw">from:</span> [{<span class="kw">podSelector:</span> {<span class="kw">matchLabels:</span> {<span class="kw">app:</span> backend}}}],
+            <span class="kw">ports:</span> [{<span class="kw">protocol:</span> TCP, <span class="kw">port:</span> 3306}]}]
+
+<span class="cm"># y Prometheus entra desde otro namespace</span>
+- <span class="kw">namespaceSelector:</span>
+    <span class="kw">matchLabels:</span> {kubernetes.io/metadata.name: monitoring}</pre>
+      </div>
+      <div class="card accent-green"><h3>Las tres reglas del modelo</h3>
+        <ul class="step-list">
+          <li><span class="step-num">1</span><div>Las policies son <strong>aditivas</strong>: no existe «deny» de una sola cosa. Se suman los permisos.</div></li>
+          <li><span class="step-num">2</span><div>Un Pod <strong>sin ninguna policy</strong> que lo seleccione acepta todo. En cuanto una lo selecciona, sólo pasa lo que esa policy declare.</div></li>
+          <li><span class="step-num">3</span><div><code>podSelector</code> es a quién <em>protege</em> la regla; <code>from</code> / <code>to</code> es quién queda <em>autorizado</em>.</div></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ 15 — ORDEN Y DEMO ══ -->
+  <div class="slide slide-demo">
+    <div class="demo-label">💥 Demo 2</div>
+    <div class="demo-title">El orden <span>sí importa</span></div>
+    <div class="cols">
+      <pre class="sm"><span class="cm"># PRIMERO los allow, para no tumbar la app</span>
+kubectl apply -f networkpolicy-allow-dns.yaml          <span class="cm"># crítico</span>
+kubectl apply -f networkpolicy-allow-frontend-to-backend.yaml
+kubectl apply -f networkpolicy-allow-backend-to-db.yaml
+kubectl apply -f networkpolicy-allow-prometheus.yaml
+
+<span class="cm"># LUEGO el deny</span>
+kubectl apply -f networkpolicy-default-deny.yaml
+
+kubectl get networkpolicy -n default</pre>
+      <div>
+        <pre class="sm"><span class="cm"># La app sigue viva</span>
+curl http://192.168.109.143:31080/api/productos
+
+<span class="cm"># El frontend ya NO llega a la base</span>
+kubectl exec deploy/frontend -- nc -zv mysql 3306 -w 3
+<span class="cm"># → Connection timed out</span>
+
+<span class="cm"># El backend SÍ</span>
+kubectl exec deploy/backend -- nc -zv mysql 3306 -w 3
+<span class="cm"># → open</span></pre>
+        <div class="callout danger small" style="margin-top:12px">Al revés —el deny primero— la aplicación se cae en segundos y el síntoma engaña: no parece un problema de red, parece que la base de datos no existe. Es DNS.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ 16 — TROUBLESHOOTING ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">Cuando algo <span>falla</span></div>
+    <table>
+      <tr><th>Síntoma</th><th>Causa probable</th><th>Qué hacer</th></tr>
+      <tr><td>La UI de Jaeger está vacía</td><td>La app no exporta: faltan las variables <code>OTEL_*</code></td><td><code>kubectl exec deploy/mi-tienda -- env | grep OTEL</code></td></tr>
+      <tr><td>Trazas a medias, sin el servicio de abajo</td><td>Ese servicio no está instrumentado o no propaga <code>traceparent</code></td><td>Revisar que el cliente HTTP también esté instrumentado</td></tr>
+      <tr><td>Las trazas desaparecieron</td><td>El Pod de Jaeger se reinició y el almacenamiento es <code>memory</code></td><td><code>kubectl get pods -n monitoring -l app=jaeger</code> · usar Tempo para conservarlas</td></tr>
+      <tr><td>La NetworkPolicy no bloquea nada</td><td>El CNI no la aplica (Flannel)</td><td><code>kubectl get pods -n kube-system | grep canal</code></td></tr>
+      <tr><td>La app se cayó tras el <code>default-deny</code></td><td>Falta la regla de DNS</td><td><code>kubectl apply -f networkpolicy-allow-dns.yaml</code></td></tr>
+      <tr><td>Una regla correcta no surte efecto</td><td>Los labels del Pod no coinciden con el <code>podSelector</code></td><td><code>kubectl get pods --show-labels</code> · <code>describe networkpolicy</code></td></tr>
+    </table>
+  </div>
+
+  <!-- ══ 17 — LAB ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">🧪 Lab — <span>tu turno</span></div>
+    <div class="cols">
+      <div class="card accent-purple"><h3>Parte 1 · Trazas</h3>
+        <ul class="step-list">
+          <li><span class="step-num">1</span><div>Desplegar Jaeger y abrir la UI en <code>:30686</code></div></li>
+          <li><span class="step-num">2</span><div>Instrumentar tu app con el SDK de OpenTelemetry</div></li>
+          <li><span class="step-num">3</span><div>Agregar las tres variables <code>OTEL_*</code> al Deployment</div></li>
+          <li><span class="step-num">4</span><div>Generar 10 peticiones y encontrar la más lenta</div></li>
+          <li><span class="step-num">5</span><div>Conectar Tempo como datasource en Grafana</div></li>
+        </ul>
+      </div>
+      <div class="card accent-yellow"><h3>Parte 2 · Red</h3>
+        <ul class="step-list">
+          <li><span class="step-num">1</span><div>Demostrar el problema con el Pod <code>attacker</code></div></li>
+          <li><span class="step-num">2</span><div>Aplicar las cuatro reglas de allow y después el deny</div></li>
+          <li><span class="step-num">3</span><div>Probar que el frontend ya no alcanza a <code>mysql:3306</code> y el backend sí</div></li>
+          <li><span class="step-num">4</span><div>Comprobar que Prometheus sigue haciendo scrape</div></li>
+        </ul>
+      </div>
+    </div>
+    <div class="callout success small" style="margin-top:14px">✅ <strong>Entregable:</strong> captura del flamegraph de una traza propia con el span más lento señalado, y la salida de los dos <code>nc -zv</code> —el bloqueado y el permitido— con <code>kubectl get networkpolicy</code>.</div>
+  </div>
+
+  <!-- ══ 18 — PREGUNTAS ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">Preguntas de <span>cierre</span></div>
+    <div class="cols">
+      <div class="card accent-blue">
+        <p class="big-q">?</p>
+        <p>¿Por qué las trazas las genera la aplicación y las métricas del nodo no? ¿Qué tendría que pasar para que un exportador pudiera armarlas desde fuera?</p>
+      </div>
+      <div class="card accent-purple">
+        <p class="big-q">?</p>
+        <p>Un Pod tiene dos policies que lo seleccionan: una permite el 8080 y otra el 3306. ¿Qué puertos quedan abiertos? ¿Y si una de las dos no declarara <code>ingress</code>?</p>
+      </div>
+    </div>
+    <div class="cols" style="margin-top:16px">
+      <div class="card accent-yellow">
+        <p class="big-q">?</p>
+        <p>¿Por qué <code>allow-dns</code> usa <code>podSelector: {}</code> y no el selector de una app concreta?</p>
+      </div>
+      <div class="card accent-green">
+        <p class="big-q">?</p>
+        <p>Si mañana cambia la etiqueta <code>app: backend</code> por <code>app: backend-api</code>, ¿qué se rompe primero: el Service, la NetworkPolicy o las trazas?</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ EJERCICIOS 2.5H — INICIO ═══ -->
+<div class="slide slide-content plan-25">
+  <div class="slide-header">Práctica guiada · <span>2.5 horas</span></div>
+  <table>
+    <tr><th>Min</th><th>Bloque</th><th>Qué se corre</th></tr>
+    <tr><td><span class="badge purple">15</span></td><td><strong>La tercera señal</strong><div class="muted small">Sin teclado</div></td>
+      <td class="muted">Span, traza, <code>trace_id</code> y <code>traceparent</code>. Por qué la traza la produce la app y no un exportador</td></tr>
+    <tr><td><span class="badge purple">20</span></td><td><strong>Jaeger</strong></td>
+      <td><code>apply -f jaeger-deployment.yaml -f jaeger-service.yaml</code> · <code>get pods -n monitoring -l app=jaeger</code> · UI en <code>:30686</code> vacía</td></tr>
+    <tr><td><span class="badge purple">30</span></td><td><strong>Instrumentar la app</strong></td>
+      <td>SDK de OpenTelemetry · las tres variables <code>OTEL_*</code> en el Deployment · <code>rollout status</code></td></tr>
+    <tr><td><span class="badge purple">15</span></td><td><strong>Leer una traza</strong></td>
+      <td><code>for i in {1..10}; do curl …; done</code> · Find Traces · abrir el span más ancho</td></tr>
+    <tr><td><span class="badge yellow">10</span></td><td><strong>Descanso</strong></td><td class="muted">Dejar la app recibiendo tráfico</td></tr>
+    <tr><td><span class="badge yellow">15</span></td><td><strong>La red plana</strong></td>
+      <td><code>kubectl run attacker --image=busybox --rm -it -- sh</code> · <code>nc -zv mysql 3306</code> · instalar Canal CNI</td></tr>
+    <tr><td><span class="badge yellow">25</span></td><td><strong>Cerrar la red</strong></td>
+      <td>Los cuatro <code>allow</code> y después <code>default-deny</code> · los dos <code>nc -zv</code> de verificación</td></tr>
+    <tr><td><span class="badge green">20</span></td><td><strong>Ejercicios con cambio y cierre</strong><div class="muted small">La siguiente diapositiva</div></td>
+      <td class="muted">Romper a propósito cada regla y explicar el síntoma</td></tr>
+  </table>
+  <div class="callout warn small" style="margin-top:12px">Si el cluster todavía trae Flannel, instalar Canal al inicio del bloque de red: tarda unos minutos y sin él las NetworkPolicies se crean pero no bloquean nada, que es el peor resultado posible para una clase de seguridad.</div>
+</div>
+
+<div class="slide slide-content ej-25">
+  <div class="slide-header">Ejercicios con un cambio · <span>predice, aplica, explica</span></div>
+  <p class="muted small" style="margin-bottom:10px">Regla: escribe tu predicción <strong>antes</strong> de aplicar. Aquí casi todos los síntomas engañan, así que la explicación vale más que el resultado.</p>
+  <div class="cols c3">
+    <div class="card accent-red"><h3>1 · Quita la regla de DNS</h3>
+      <pre class="sm"><span class="cm"># con default-deny ya aplicado</span>
+kubectl delete -f networkpolicy-allow-dns.yaml
+kubectl exec deploy/backend -- nslookup mysql
+curl http://192.168.109.143:31080/api/productos</pre>
+      <div class="callout warn small">❓ ¿Qué falla primero y qué mensaje da? ¿Por qué parece que la base de datos desapareció y no que la red está cerrada?</div>
+      <p class="muted small">Restaura la regla y comprueba cuánto tarda en volver</p>
+    </div>
+    <div class="card accent-blue"><h3>2 · Cambia el puerto permitido</h3>
+      <pre class="sm"><span class="cm"># allow-frontend-to-backend: 8080 → 8081</span>
+kubectl apply -f networkpolicy-allow-frontend-to-backend.yaml
+kubectl exec deploy/frontend -- nc -zv backend-svc 8080 -w 3</pre>
+      <div class="callout info small">❓ ¿Da <em>connection refused</em> o <em>timed out</em>? Explica la diferencia: quién contesta en cada caso.</div>
+    </div>
+    <div class="card accent-purple"><h3>3 · Rompe el selector</h3>
+      <pre class="sm"><span class="cm"># allow-backend-to-db: app: backend → app: backend-api</span>
+kubectl apply -f networkpolicy-allow-backend-to-db.yaml
+kubectl exec deploy/backend -- nc -zv mysql 3306 -w 3
+kubectl get pods --show-labels</pre>
+      <div class="callout warn small">❓ Nadie tiene ya permiso. ¿Lo dice algún error, o simplemente deja de pasar tráfico? ¿Por qué las policies no avisan de un selector que no empata con nada?</div>
+    </div>
+  </div>
+  <div class="cols" style="margin-top:14px">
+    <div class="card accent-green"><h3>4 · Renombra el servicio en las trazas</h3>
+      <pre class="sm"><span class="cm"># OTEL_SERVICE_NAME: mi-tienda-backend → tienda-v2</span>
+kubectl apply -f k8s/deployment.yaml
+kubectl rollout status deployment/mi-tienda
+<span class="cm"># genera tráfico y vuelve a Find Traces</span></pre>
+      <div class="callout info small">❓ ¿Las trazas viejas cambian de nombre o aparece un servicio nuevo en la lista? ¿Qué dice eso sobre dónde vive el nombre: en el span o en el colector?</div>
+    </div>
+    <div class="card accent-yellow"><h3>5 · Mata a Jaeger</h3>
+      <pre class="sm">kubectl delete pod -n monitoring -l app=jaeger
+kubectl get pods -n monitoring -l app=jaeger -w
+<span class="cm"># vuelve a buscar las trazas de hace un minuto</span></pre>
+      <div class="callout warn small">❓ ¿Siguen ahí? Busca <code>SPAN_STORAGE_TYPE</code> en el manifiesto y explica por qué Tempo, con su PVC <code>nfs-csi</code>, sí las conserva. Conecta con el lab 11 de la clase 2.</div>
+    </div>
+  </div>
+</div>
+<!-- ═══ EJERCICIOS 2.5H — FIN ═══ -->
+
+<div class="slide slide-close" style="background: radial-gradient(ellipse at 50% 40%, #0e2a1a 0%, var(--bg) 70%);">
+    <div class="close-icon">🎓</div>
+    <h2>Bootcamp <span>completo</span></h2>
+    <p class="subtitle">Fundamentos, almacenamiento, observabilidad, GitOps y ahora trazas y seguridad de red. Cinco clases, un cluster que se monta, se mide, se despliega solo y sólo deja pasar lo declarado.</p>
+    <div class="cols" style="margin-top:26px;max-width:860px">
+      <div class="card accent-purple"><h3>Lo que quedó corriendo</h3>
+        <p class="small">Jaeger en <code>:30686</code>, Tempo como datasource de Grafana y cinco NetworkPolicies en <code>default</code>.</p>
+      </div>
+      <div class="card accent-green"><h3>Para el proyecto final</h3>
+        <p class="small">Tu app instrumentada, desplegada por GitOps, con métricas, logs, trazas y la red cerrada.</p>
+      </div>
+    </div>
+    <p class="small" style="margin-top:22px"><span class="kbd">←</span> <span class="kbd">→</span> navegar · <span class="kbd">Home</span> inicio · <span class="kbd">End</span> final</p>
+  </div>
+
+</div><!-- /deck -->
+
+<nav class="nav">
+  <button onclick="prev()">← Prev</button>
+  <span id="counter">1 / 19</span>
+  <button onclick="next()">Next →</button>
+  <a class="navlink" href="index.html" title="Índice del bootcamp">🏠 Inicio</a>
+  <a class="navlink" href="evaluacion/examen-modulo1.html" target="_blank" rel="noopener" title="Examen práctico del Módulo 1">📝 Examen</a>
+  <a class="navlink alt" href="evaluacion/resultados.html" target="_blank" rel="noopener" title="Resultados del examen del Módulo 1">📊 Resultados</a>
+  <span style="margin-left:8px; font-size:11px; opacity:.5">← → o espace</span>
+</nav>
+
+<script>
+  const slides = document.querySelectorAll('.slide');
+  let cur = 0;
+
+  function show(n) {
+    slides[cur].classList.remove('active');
+    cur = Math.max(0, Math.min(n, slides.length - 1));
+    slides[cur].classList.add('active');
+    document.getElementById('counter').textContent = (cur + 1) + ' / ' + slides.length;
+    document.getElementById('progress').style.width = ((cur + 1) / slides.length * 100) + '%';
+  }
+
+  function next() { show(cur + 1); }
+  function prev() { show(cur - 1); }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'ArrowDown') { e.preventDefault(); next(); }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); prev(); }
+    if (e.key === 'Home') show(0);
+    if (e.key === 'End') show(slides.length - 1);
+  });
+
+  // Touch swipe
+  let tx = 0;
+  document.addEventListener('touchstart', e => { tx = e.touches[0].clientX; });
+  document.addEventListener('touchend', e => {
+    const dx = e.changedTouches[0].clientX - tx;
+    if (Math.abs(dx) > 50) dx < 0 ? next() : prev();
+  });
+
+  show(0);
+</script>
+</body>
+</html>
