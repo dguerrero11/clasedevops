@@ -16,7 +16,7 @@ mostrar. Esta agencia las usa todas:
 | initContainer | la API espera a que la base responda | 1 |
 | readiness vs liveness | `/health` consulta la base, `/ping` no | 1 |
 | Tekton + Kaniko | construye la API desde este repo | 4 |
-| ArgoCD | despliega solo la carpeta `k8s/` | 4 |
+| ArgoCD | despliega solo los `app-*.yaml` | 4 |
 | Digest inmutable | el ejercicio 5 | 6 |
 
 ---
@@ -39,11 +39,14 @@ sale del entorno, que a su vez sale del ConfigMap y del Secret.
 
 ```
 agencia-playas/
-├── api/                 app.py, requirements.txt, Dockerfile
-├── db/01-schema.sql     el SQL legible (el ConfigMap lo lleva embebido)
-├── k8s/                 lo que vigila ArgoCD
-├── tekton/              Tasks, Pipeline y PipelineRun — se aplican a mano
-└── argocd/              la Application
+├── api/                      app.py, requirements.txt, Dockerfile
+├── db/01-schema.sql          el SQL legible (el ConfigMap lo lleva embebido)
+├── app-*.yaml                los 7 manifiestos que vigila ArgoCD
+├── ci-*.yaml                 Tasks, Pipeline y PipelineRun, se aplican a mano
+└── argocd-application.yaml   la Application
+
+El prefijo dice de quién es cada archivo: ArgoCD toma solo los app-*.yaml,
+vía directory.include, y los ci-*.yaml los aplicas tú con kubectl.
 ```
 
 ---
@@ -83,9 +86,9 @@ kubectl create secret generic agencia-db-secret \
 **Los Tasks y el Pipeline de Tekton**, que ArgoCD no gestiona:
 
 ```bash
-kubectl apply -f tekton/01-task-git-clone.yaml \
-              -f tekton/02-task-build-push.yaml \
-              -f tekton/03-pipeline.yaml
+kubectl apply -f ci-01-task-git-clone.yaml \
+              -f ci-02-task-build-push.yaml \
+              -f ci-03-pipeline.yaml
 
 tkn task list -n tekton-pipelines
 ```
@@ -93,7 +96,7 @@ tkn task list -n tekton-pipelines
 **La primera imagen.** Usa el mismo Secret `docker-credentials` de la clase 4:
 
 ```bash
-kubectl create -f tekton/04-pipelinerun.yaml
+kubectl create -f ci-04-pipelinerun.yaml
 tkn pipelinerun logs --last -f -n tekton-pipelines
 ```
 
@@ -103,7 +106,7 @@ ejercicio 5.
 **ArgoCD, que hace el resto:**
 
 ```bash
-kubectl apply -f argocd/application.yaml
+kubectl apply -f argocd-application.yaml
 argocd app get agencia-playas --refresh
 kubectl get pods -n agencia -w
 ```
@@ -168,7 +171,7 @@ con el pod? Compáralo con lo que pasaría si la base fuera un Deployment con
 
 ### 3 · Cambia el SQL de arranque
 
-Edita `k8s/03-postgres-init-configmap.yaml`, agrega un destino nuevo, commit y
+Edita `app-03-postgres-init-configmap.yaml`, agrega un destino nuevo, commit y
 push.
 
 ```bash
@@ -197,7 +200,7 @@ funciona contra la base ya inicializada.
 
 ### 5 · Fija el digest
 
-Toma el digest del PipelineRun y cámbialo en `k8s/06-api-deployment.yaml`:
+Toma el digest del PipelineRun y cámbialo en `app-06-api-deployment.yaml`:
 
 ```yaml
 image: guerrero11dan/agencia-playas-api@sha256:...
@@ -238,7 +241,7 @@ en vivo.
 **Limpieza:**
 
 ```bash
-kubectl delete -f argocd/application.yaml
+kubectl delete -f argocd-application.yaml
 kubectl delete namespace agencia
 kubectl -n tekton-pipelines delete task agencia-git-clone agencia-build-push
 kubectl -n tekton-pipelines delete pipeline agencia-build

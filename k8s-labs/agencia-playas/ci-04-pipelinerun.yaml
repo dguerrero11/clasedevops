@@ -1,4 +1,4 @@
-# Lanzar:  kubectl create -f tekton/04-pipelinerun.yaml
+# Lanzar:  kubectl create -f ci-04-pipelinerun.yaml
 # Logs:    tkn pipelinerun logs --last -f -n tekton-pipelines
 #
 # Con generateName y kubectl CREATE, no APPLY: un apply sobre generateName

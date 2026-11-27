@@ -6,7 +6,7 @@
 # migra nada. Es el ejercicio 4 del lab y la razón por la que existen las
 # herramientas de migración.
 #
-# La copia legible de este SQL está en ../db/01-schema.sql — manténlas iguales.
+# La copia legible de este SQL está en db/01-schema.sql — manténlas iguales.
 apiVersion: v1
 kind: ConfigMap
 metadata:

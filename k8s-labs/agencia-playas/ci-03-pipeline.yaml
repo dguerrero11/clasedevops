@@ -22,7 +22,7 @@ spec:
       description: Workspace compartido entre los dos Tasks
   results:
     - name: IMAGE_DIGEST
-      description: Digest a fijar en k8s/06-api-deployment.yaml
+      description: Digest a fijar en app-06-api-deployment.yaml
       value: $(tasks.build-push.results.IMAGE_DIGEST)
   tasks:
     - name: clone

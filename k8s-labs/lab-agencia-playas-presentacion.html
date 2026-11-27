@@ -501,11 +501,11 @@ data:
     </div>
     <div class="cols" style="margin-top:16px">
       <div class="card accent-purple"><h3>El archivo <code>.yaml.example</code></h3>
-        <p class="small">En el lab hay un <code>02-secret.yaml.example</code> de referencia. La extensión es deliberada: así ningún <code>kubectl apply -f k8s/</code> lo alcanza y machaca la credencial real con un placeholder.</p>
+        <p class="small">En el lab hay un <code>app-02-secret.yaml.example</code> de referencia. La extensión es deliberada: así ningún <code>for f in app-*.yaml; do kubectl apply -f "$f"; done  # </code> lo alcanza y machaca la credencial real con un placeholder.</p>
         <p class="small muted" style="margin-top:8px">Es la misma precaución que el Secret de Docker Hub de la clase 4, donde ese error sí ocurrió.</p>
       </div>
       <div class="card accent-green"><h3>Y una consecuencia elegante</h3>
-        <p class="small">Argo CD gestiona <code>k8s/</code> con <code>prune: true</code>, pero el Secret no está en Git. ¿Lo borra?</p>
+        <p class="small">Argo CD gestiona <code>app-*.yaml</code> con <code>prune: true</code>, pero el Secret no está en Git. ¿Lo borra?</p>
         <div class="callout success small" style="margin-top:8px">No. <code>prune</code> solo poda los recursos que <strong>Argo CD creó</strong>. Lo que nació fuera de Git le es invisible, para bien y para mal.</div>
       </div>
     </div>
@@ -587,21 +587,21 @@ kubectl create secret generic \
       <div class="card accent-purple"><h3>2 · Tekton construye</h3>
         <pre class="sm"><span class="cm"># los Tasks y el Pipeline, a mano</span>
 kubectl apply \
-  -f tekton/01-task-git-clone.yaml \
-  -f tekton/02-task-build-push.yaml \
-  -f tekton/03-pipeline.yaml
+  -f ci-01-task-git-clone.yaml \
+  -f ci-02-task-build-push.yaml \
+  -f ci-03-pipeline.yaml
 
 <span class="cm"># create, NO apply: generateName</span>
-kubectl create -f tekton/04-pipelinerun.yaml
+kubectl create -f ci-04-pipelinerun.yaml
 tkn pipelinerun logs --last -f -n tekton-pipelines</pre>
         <div class="callout warn small" style="margin-top:8px">Anota el digest que imprime Kaniko: lo usa el ejercicio 5.</div>
       </div>
       <div class="card accent-green"><h3>3 · Argo CD despliega</h3>
-        <pre class="sm">kubectl apply -f argocd/application.yaml
+        <pre class="sm">kubectl apply -f argocd-application.yaml
 
 argocd app get agencia-playas --refresh
 kubectl get pods -n agencia -w</pre>
-        <p class="small muted">Vigila solo <code>k8s/</code>. Lo de <code>tekton/</code> no lo mira: por eso el paso 2 es a mano.</p>
+        <p class="small muted">Vigila solo <code>app-*.yaml</code>. Lo de <code>ci-*.yaml</code> no lo mira: por eso el paso 2 es a mano.</p>
       </div>
     </div>
     <div class="callout info small" style="margin-top:16px">Requisito previo que muerde: el clúster debe tener <strong>una sola</strong> <code>StorageClass</code> marcada <code>default</code>. Con dos, el <code>volumeClaimTemplate</code> del workspace de Tekton y el PVC de Postgres dejan de ser predecibles. <code>kubectl get sc</code> antes de empezar.</div>
@@ -679,7 +679,7 @@ kubectl -n agencia exec -it postgres-0 -- \
       </div>
       <div class="card accent-purple"><h3>3 · Cambia el SQL de arranque</h3>
         <pre class="sm"><span class="cm"># agrega un destino al ConfigMap</span>
-<span class="cm"># k8s/03-postgres-init-configmap.yaml</span>
+<span class="cm"># app-03-postgres-init-configmap.yaml</span>
 git commit -am <span class="str">"agencia: un destino mas"</span>
 git push
 argocd app get agencia-playas --refresh
@@ -705,7 +705,7 @@ kubectl -n agencia describe pod -l app=agencia-api | tail -20</pre>
         <div class="callout danger small" style="margin-top:8px">❓ Y la pregunta buena: vuelve a crear el Secret con una contraseña <strong>nueva</strong>. ¿Funciona? Explica por qué no, y dónde quedó guardada la contraseña original.</div>
       </div>
       <div class="card accent-green"><h3>5 · Fija el digest</h3>
-        <pre class="sm"><span class="cm"># k8s/06-api-deployment.yaml</span>
+        <pre class="sm"><span class="cm"># app-06-api-deployment.yaml</span>
 image: guerrero11dan/agencia-playas-api<span class="str">@sha256:...</span></pre>
         <pre class="sm" style="margin-top:8px">git commit -am <span class="str">"agencia: fijar la API por digest"</span>
 git push
@@ -735,7 +735,7 @@ NODO:.spec.nodeName,IMG:.status.containerStatuses[0].imageID</pre>
 31080  page-demo
 30443  Argo CD
 30931  Tekton Dashboard</pre>
-        <pre class="sm" style="margin-top:10px">kubectl delete -f argocd/application.yaml
+        <pre class="sm" style="margin-top:10px">kubectl delete -f argocd-application.yaml
 kubectl delete namespace agencia
 kubectl -n tekton-pipelines delete \
   task agencia-git-clone agencia-build-push

@@ -1,0 +1,42 @@
+# Todos los manifiestos viven en la raíz de agencia-playas, así que hay que
+# decirle a ArgoCD cuáles son suyos. Eso lo hace directory.include.
+#
+# Sin ese filtro, al apuntar a la carpeta completa ArgoCD intentaría además:
+#   - aplicar los ci-*.yaml, que son Tasks y Pipeline del namespace
+#     tekton-pipelines y no forman parte del estado deseado de la app;
+#   - gestionar este propio archivo, es decir administrarse a sí mismo;
+#   - crear el PipelineRun en cada sincronización, lanzando un build que
+#     nadie pidió.
+#
+# Con include: 'app-*.yaml' solo entran los siete manifiestos de la
+# aplicación. El prefijo del nombre es lo que declara de quién es cada
+# archivo: por eso existen app- y ci-.
+#
+# El app-02-secret.yaml.example queda fuera por su extensión: el patrón exige
+# que el nombre termine en .yaml. Y el Secret real tampoco está en Git, así
+# que prune no lo puede borrar: prune solo poda lo que ArgoCD creó.
+#
+# Aplicar con:  kubectl apply -f argocd-application.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: agencia-playas
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: "https://github.com/dguerrero11/clasedevops"
+    targetRevision: main
+    path: k8s-labs/agencia-playas
+    directory:
+      include: 'app-*.yaml'
+      recurse: false          # no bajar a api/ ni a db/
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: agencia
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
