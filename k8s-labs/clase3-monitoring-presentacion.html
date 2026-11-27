@@ -201,6 +201,51 @@
     .graf { grid-row: auto !important; grid-column: auto !important; }
   }
   @media (prefers-reduced-motion: reduce) { .slide, .progress { transition: none; } }
+
+  /* ── Botones de evaluación en la barra ── */
+  .nav a.navlink {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 4px 12px;
+    font-size: 13px;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background .2s, border-color .2s;
+  }
+  .nav a.navlink:hover { background: var(--accent); border-color: var(--accent); }
+  .nav a.navlink.alt:hover { background: var(--accent3, var(--accent2)); border-color: var(--accent3, var(--accent2)); }
+  /* EVAL-CSS-INICIO */
+  /* ── Botones de evaluación en la barra ── */
+  .nav a.navlink {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 4px 12px;
+    font-size: 13px;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background .2s, border-color .2s;
+  }
+  .nav a.navlink:hover { background: var(--accent); border-color: var(--accent); }
+  .nav a.navlink.alt:hover { background: var(--accent3, var(--accent2)); border-color: var(--accent3, var(--accent2)); }
+
+  /* ── Diapositivas de práctica y ejercicios (2.5 h) ── */
+  .plan-25 table, .plan-25 .tbl { table-layout: fixed; width: 100%; }
+  .plan-25 table th, .plan-25 table td { overflow-wrap: anywhere; }
+  .plan-25 table td:first-child, .plan-25 table th:first-child { width: 76px; }
+  .plan-25 table td:nth-child(2) { width: 24%; }
+  .plan-25 .tbl td:nth-child(3), .plan-25 .tbl th:nth-child(3) { width: 74px; }
+  .plan-25 code { white-space: normal; overflow-wrap: anywhere; }
+  .ej-25 .cols, .ej-25 .g2, .ej-25 .col { min-width: 0; gap: 16px; }
+  .ej-25 .card { min-width: 0; padding: 16px 18px; }
+  .ej-25 .card h3 { font-size: 15px; margin-bottom: 8px; }
+  .ej-25 pre { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere;
+    font-size: 12px; line-height: 1.5; padding: 10px 12px; }
+  .ej-25 .callout, .ej-25 .note { padding: 8px 12px; }
+  /* EVAL-CSS-FIN */
 </style>
 </head>
 <body>
@@ -441,7 +486,7 @@ kubectl rollout status deployment/prometheus -n monitoring
     <div style="display:flex;flex-direction:column;gap:7px">
       <div class="pill"><div class="dot up"></div><span class="nm">node-exporter (uno por nodo, :9100)</span><span class="val">UP ×4</span></div>
       <div class="pill"><div class="dot up"></div><span class="nm">kube-state-metrics.monitoring.svc:8080</span><span class="val">UP</span></div>
-      <div class="pill"><div class="dot up"></div><span class="nm">kubernetes-apiservers · kubernetes-nodes</span><span class="val">UP</span></div>
+      <div class="pill"><div class="dot up"></div><span class="nm">kubernetes-apiservers · kubernetes-nodes · kubernetes-cadvisor</span><span class="val">UP</span></div>
       <div class="pill"><div class="dot up"></div><span class="nm">prometheus localhost:9090</span><span class="val">UP</span></div>
     </div>
     <div class="g2" style="gap:12px">
@@ -617,6 +662,62 @@ kubectl rollout status deployment/grafana -n monitoring
   </div>
 </div>
 
+<!-- ═══ 17b — DASHBOARDS PRECONFIGURADOS ═══════════════════════════════════ -->
+<div class="slide content">
+  <div class="hdr"><span>Dashboards <em>preconfigurados</em>: importar por ID</span><span class="step-tag">grafana.com/grafana/dashboards</span></div>
+  <table class="tbl">
+    <tr><th>ID</th><th>Dashboard</th><th>Qué muestra</th><th>Necesita</th></tr>
+    <tr><td><code>1860</code></td><td>Node Exporter Full</td><td>CPU, RAM, disco, red y load de cada nodo</td><td class="k-ds">node-exporter</td></tr>
+    <tr><td><code>13332</code></td><td>Kube State Metrics v2</td><td>Pods por fase, deployments, réplicas, PVC</td><td class="k-dep">kube-state-metrics</td></tr>
+    <tr><td><code>15757</code></td><td>Kubernetes / Views / Global</td><td>Resumen del cluster: nodos, pods, CPU y RAM</td><td>node-exporter · KSM · cAdvisor</td></tr>
+    <tr><td><code>15758</code></td><td>Kubernetes / Views / Namespaces</td><td>Consumo y estado por namespace</td><td>KSM · cAdvisor</td></tr>
+    <tr><td><code>15759</code></td><td>Kubernetes / Views / Nodes</td><td>Detalle de un nodo y sus Pods</td><td>node-exporter · KSM · cAdvisor</td></tr>
+    <tr><td><code>15760</code></td><td>Kubernetes / Views / Pods</td><td>CPU, memoria y red de un Pod</td><td>KSM · cAdvisor</td></tr>
+    <tr><td><code>315</code></td><td>Kubernetes cluster monitoring</td><td>Clásico: cluster y uso por Pod</td><td>cAdvisor</td></tr>
+    <tr><td><code>3662</code></td><td>Prometheus 2.0 Overview</td><td>Salud del propio Prometheus</td><td>job prometheus</td></tr>
+    <tr><td><code>15141</code></td><td>Loki Kubernetes Logs</td><td>Logs filtrando por namespace y contenedor</td><td class="k-ds">Loki + Promtail</td></tr>
+    <tr><td><code>13639</code></td><td>Logs / App</td><td>Visor de logs por app</td><td class="k-ds">Loki + Promtail</td></tr>
+  </table>
+  <div class="g2" style="margin-top:14px;gap:14px">
+    <div class="note o"><strong>Cómo importar:</strong> Dashboards → New → Import → escribir el ID → <em>Load</em> → elegir el datasource <strong>Prometheus</strong> (o <strong>Loki</strong>) → <em>Import</em>.</div>
+    <div class="note w"><strong>¿Paneles vacíos?</strong> Casi siempre falta el exportador de la columna "Necesita". Los de cAdvisor requieren el job <code>kubernetes-cadvisor</code> (siguiente lámina).</div>
+  </div>
+</div>
+
+<!-- ═══ 17c — CADVISOR ═════════════════════════════════════════════════════ -->
+<div class="slide content">
+  <div class="hdr"><span>Que los dashboards tengan datos: <em>cAdvisor</em></span><span class="step-tag">prometheus-configmap.yaml</span></div>
+  <div class="g2">
+    <pre><span class="cm"># Job ya incluido en prometheus-configmap.yaml</span>
+- job_name: 'kubernetes-cadvisor'
+  kubernetes_sd_configs:
+    - role: node
+  scheme: https
+  metrics_path: /metrics/cadvisor
+  tls_config:
+    insecure_skip_verify: true
+  bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+
+<span class="cm"># Aplicar y recargar sin reiniciar el Pod</span>
+kubectl apply -f prometheus-configmap.yaml
+<span class="cm"># esperar ~1 min a que el ConfigMap se sincronice</span>
+curl -X POST http://192.168.109.142:30900/-/reload</pre>
+    <div class="col">
+      <div class="card c">
+        <h3>🧩 ¿Qué es cAdvisor?</h3>
+        <ul>
+          <li>Viene <strong>dentro del kubelet</strong> en cada nodo: no se instala nada</li>
+          <li>Mide CPU, memoria, red y disco <strong>por contenedor</strong></li>
+          <li>Prometheus lo lee en <code>https://IP-nodo:10250/metrics/cadvisor</code></li>
+          <li>Requiere el permiso <code>nodes/metrics</code> del ClusterRole</li>
+        </ul>
+      </div>
+      <div class="pql"><small>Comprobar en Prometheus: memoria por Pod (MB)</small>sum by (namespace, pod) (container_memory_working_set_bytes{container!=""}) / 1024 / 1024</div>
+      <div class="note g"><strong>Las tres fuentes juntas:</strong> node-exporter = el nodo · kube-state-metrics = los objetos · cAdvisor = los contenedores.</div>
+    </div>
+  </div>
+</div>
+
 <!-- ═══ 18 — DEMO TEMPO ════════════════════════════════════════════════════ -->
 <div class="slide demo">
   <div class="demo-badge">🔗 Demo 3 — Tempo</div>
@@ -689,8 +790,8 @@ kubectl run test-trace --rm -it --restart=Never \
       <li><span class="sn">1</span><div><strong>Instalar el stack en el orden de los 9 pasos</strong><br>
         <span class="sub">Explicar en voz alta por qué cada pieza va antes de la siguiente</span></div></li>
       <li><span class="sn b">2</span><div><strong>Verificar Targets en Prometheus</strong><br>
-        <span class="sub">node-exporter ×4, kube-state-metrics, apiservers, nodes</span></div></li>
-      <li><span class="sn p">3</span><div><strong>Importar el dashboard 1860 en Grafana</strong><br>
+        <span class="sub">node-exporter ×4, kube-state-metrics, apiservers, nodes, cadvisor</span></div></li>
+      <li><span class="sn p">3</span><div><strong>Importar los dashboards 1860, 13332 y 15757</strong><br>
         <span class="sub">Filtrar por nodo y cambiar el refresh a 5s</span></div></li>
       <li><span class="sn b">4</span><div><strong>Buscar logs en Loki</strong><br>
         <code style="font-size:12px">{namespace="monitoring"}</code> <code style="font-size:12px">{namespace="demo"}</code></div></li>
@@ -716,6 +817,78 @@ kubectl run test-trace --rm -it --restart=Never \
 </div>
 
 <!-- ═══ 22 — CLOSE ═════════════════════════════════════════════════════════ -->
+<!-- ═══ EJERCICIOS 2.5H — INICIO ═══ -->
+<div class="slide content plan-25">
+  <div class="hdr"><span>Práctica guiada · <em>2.5 horas</em></span><span class="step-tag">9 pasos + ejercicios</span></div>
+  <table class="tbl">
+    <tr><th>Min</th><th>Bloque</th><th>Pasos</th><th>Qué se corre</th></tr>
+    <tr><td><span class="stepnum">10</span></td><td>Namespace y por qué <code>privileged</code></td><td class="k-ns">0</td>
+      <td><code>kubectl apply -f namespace.yaml</code> · <code>get ns monitoring --show-labels</code></td></tr>
+    <tr><td><span class="stepnum">20</span></td><td>Los dos exportadores</td><td class="k-ds">1 y 2</td>
+      <td><code>node-exporter-daemonset.yaml</code> · <code>kube-state-metrics-*</code> · <code>curl IP:9100/metrics</code></td></tr>
+    <tr><td><span class="stepnum">25</span></td><td>Prometheus y sus Targets</td><td class="k-dep">3</td>
+      <td><code>prometheus-pvc · -configmap · -deployment · -service</code> · UI <code>:30900</code> → Status → Targets</td></tr>
+    <tr><td><span class="stepnum">10</span></td><td>Descanso</td><td></td><td>Dejar Prometheus recolectando</td></tr>
+    <tr><td><span class="stepnum">25</span></td><td>Logs: Loki y Promtail</td><td class="k-dep">4 y 5</td>
+      <td><code>loki/</code> y <code>promtail/</code> · <code>logs daemonset/promtail</code> → "Successfully sent batch"</td></tr>
+    <tr><td><span class="stepnum">15</span></td><td>Trazas: Tempo</td><td class="k-dep">6</td>
+      <td><code>tempo/</code> · la traza Zipkin de prueba con <code>curl</code></td></tr>
+    <tr><td><span class="stepnum">20</span></td><td>Grafana y dashboards</td><td class="k-dep">7</td>
+      <td>datasources antes del Deployment · importar <code>1860</code> y <code>13332</code></td></tr>
+    <tr><td><span class="stepnum">25</span></td><td>Verificación y ejercicios con cambio</td><td class="k-ns">8</td>
+      <td><code>get deploy,ds,pvc,svc -n monitoring</code> + la siguiente diapositiva</td></tr>
+  </table>
+  <div class="note o" style="margin-top:14px"><strong>El orden es el contenido:</strong> si alguien instala Grafana primero, los tres datasources fallan el <code>Test</code> y ya tienen la mitad de la clase explicada.</div>
+</div>
+
+<div class="slide content ej-25">
+  <div class="hdr"><span>Ejercicios con un cambio · <em>predice, aplica, explica</em></span><span class="step-tag">25 min</span></div>
+  <div class="g2">
+    <div class="col">
+      <div class="card o">
+        <h3>1 · Quita la etiqueta de PodSecurity</h3>
+        <pre><span class="cm"># guarda la etiqueta actual primero</span>
+kubectl label ns monitoring \
+  pod-security.kubernetes.io/enforce=restricted --overwrite
+kubectl rollout restart daemonset/node-exporter -n monitoring
+kubectl get pods -n monitoring -l app=node-exporter
+kubectl get events -n monitoring | grep -i violat</pre>
+        <div class="note o"><strong>❓ Predice:</strong> ¿cuántos Pods quedan? ¿El DaemonSet reporta error o simplemente no crea nada? ¿Quién rechaza al Pod: el kubelet o el API server?<br>
+        <strong>Deja el cluster como estaba:</strong> <code>kubectl apply -f namespace.yaml</code></div>
+      </div>
+      <div class="card b">
+        <h3>2 · Alarga el intervalo de scrape</h3>
+        <pre><span class="cm"># prometheus-configmap.yaml: scrape_interval 15s → 90s</span>
+kubectl apply -f prometheus-configmap.yaml
+<span class="cm"># esperar ~1 min a que se sincronice el ConfigMap</span>
+curl -X POST http://192.168.109.142:30900/-/reload</pre>
+        <div class="note b"><strong>❓ Predice:</strong> en una gráfica de 5 minutos, ¿qué se ve distinto? Y sobre todo: ¿por qué <code>rate(node_cpu_seconds_total[1m])</code> se queda sin datos mientras <code>[5m]</code> sigue funcionando?</div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card p">
+        <h3>3 · Rompe el DNS del datasource</h3>
+        <pre><span class="cm"># grafana-datasources-provisioning.yaml</span>
+<span class="cm"># url: http://prometheus.monitoring.svc:9090</span>
+<span class="cm">#   →  http://prometheus:9090</span>
+kubectl apply -f grafana-datasources-provisioning.yaml
+kubectl rollout restart deployment/grafana -n monitoring</pre>
+        <div class="note p"><strong>❓ Predice:</strong> ¿pasa el <code>Test</code>? Grafana vive en <code>monitoring</code>, igual que Prometheus. Ahora explica qué resolvería <code>prometheus</code> a secas si Grafana estuviera en <code>demo</code>, y cómo se llama completo un Service.</div>
+      </div>
+      <div class="card g">
+        <h3>4 · Apaga quien produce los logs</h3>
+        <pre>kubectl scale deployment --all --replicas=0 -n demo
+<span class="cm"># en Grafana → Explore → Loki</span>
+{namespace="demo"}
+{namespace="demo"} |= "error"</pre>
+        <div class="note g"><strong>❓ Predice:</strong> ¿desaparecen los logs viejos? ¿Aparecen nuevos? Distingue <em>quien recolecta</em> de <em>quien guarda</em>: ¿qué se pierde si borras el Pod de Promtail y qué si borras el PVC de Loki?</div>
+      </div>
+    </div>
+  </div>
+  <div class="note b" style="margin-top:12px"><strong>Entregable del bloque:</strong> una captura por ejercicio con la predicción escrita antes y lo que realmente pasó. El valor está en los casos donde no coincidieron.</div>
+</div>
+<!-- ═══ EJERCICIOS 2.5H — FIN ═══ -->
+
 <div class="slide close">
   <div class="close-ico">🎯</div>
   <h2>Observabilidad completa, en orden</h2>
@@ -735,8 +908,11 @@ kubectl run test-trace --rm -it --restart=Never \
 
 <div class="nav">
   <button type="button" onclick="go(-1)">← Anterior</button>
-  <span id="cnt">1 / 22</span>
+  <span id="cnt">1 / 24</span>
   <button type="button" onclick="go(1)">Siguiente →</button>
+  <a class="navlink" href="index.html" title="Índice del bootcamp">🏠 Inicio</a>
+  <a class="navlink" href="evaluacion/examen-modulo1.html" target="_blank" rel="noopener" title="Examen práctico del Módulo 1">📝 Examen</a>
+  <a class="navlink alt" href="evaluacion/resultados.html" target="_blank" rel="noopener" title="Resultados del examen del Módulo 1">📊 Resultados</a>
 </div>
 
 <script>
