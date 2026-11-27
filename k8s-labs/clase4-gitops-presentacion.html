@@ -284,6 +284,56 @@
     font-size: 12px;
     font-family: monospace;
   }
+
+  /* ── Botones de evaluación en la barra ── */
+  .nav a.navlink {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 4px 12px;
+    font-size: 13px;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background .2s, border-color .2s;
+  }
+  .nav a.navlink:hover { background: var(--accent); border-color: var(--accent); }
+  .nav a.navlink.alt:hover { background: var(--accent3, var(--accent2)); border-color: var(--accent3, var(--accent2)); }
+  /* EVAL-CSS-INICIO */
+  /* ── Botones de evaluación en la barra ── */
+  .nav a.navlink {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 4px 12px;
+    font-size: 13px;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background .2s, border-color .2s;
+  }
+  .nav a.navlink:hover { background: var(--accent); border-color: var(--accent); }
+  .nav a.navlink.alt:hover { background: var(--accent3, var(--accent2)); border-color: var(--accent3, var(--accent2)); }
+
+  /* ── Diapositivas de práctica y ejercicios (2.5 h) ── */
+  .plan-25 table, .plan-25 .tbl { table-layout: fixed; width: 100%; }
+  .plan-25 table th, .plan-25 table td { overflow-wrap: anywhere; }
+  .plan-25 table td:first-child, .plan-25 table th:first-child { width: 76px; }
+  .plan-25 table td:nth-child(2) { width: 24%; }
+  .plan-25 .tbl td:nth-child(3), .plan-25 .tbl th:nth-child(3) { width: 74px; }
+  .plan-25 code { white-space: normal; overflow-wrap: anywhere; }
+  .ej-25 .cols, .ej-25 .g2, .ej-25 .col { min-width: 0; gap: 16px; }
+  .ej-25 .card { min-width: 0; padding: 16px 18px; }
+  .ej-25 .card h3 { font-size: 15px; margin-bottom: 8px; }
+  .ej-25 pre { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere;
+    font-size: 12px; line-height: 1.5; padding: 10px 12px; }
+  .ej-25 .callout, .ej-25 .note { padding: 8px 12px; }
+  /* UTILITARIAS-FALTANTES: clases que el HTML ya usaba sin regla */
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; line-height: 1.6; }
+  .sm { font-size: 12px; line-height: 1.55; }
+  .card.accent-red { border-top: 3px solid var(--red); }
+  /* EVAL-CSS-FIN */
 </style>
 </head>
 <body>
@@ -333,7 +383,159 @@
     </div>
   </div>
 
-  <!-- ══════════════════════════════════════════════
+    <!-- ══════════════════════════════════════════════
+       BLOQUE NUEVO — CONCEPTOS, REQUISITOS Y COMANDOS
+  ══════════════════════════════════════════════ -->
+  <div class="slide slide-content">
+    <div class="slide-header">Cómo va a correr <span>la clase</span></div>
+    <div class="cols c3">
+      <div class="card accent-blue"><h3>1 · Explicamos</h3>
+        <p style="font-size:13px"><span class="badge blue">40 min</span></p>
+        <p class="muted small">Qué hace cada pieza y por qué existe. Nadie instala nada todavía: una herramienta que no sabes para qué sirve se vuelve un comando que copias sin entender.</p>
+      </div>
+      <div class="card accent-purple"><h3>2 · Instalamos</h3>
+        <p style="font-size:13px"><span class="badge blue">55 min</span></p>
+        <p class="muted small">Tekton, su CLI y el Secret de Docker Hub. Después ArgoCD y su Application. Cada instalación termina con una verificación, no con un "ya quedó".</p>
+      </div>
+      <div class="card accent-green"><h3>3 · Ejecutamos</h3>
+        <p style="font-size:13px"><span class="badge green">55 min</span></p>
+        <p class="muted small">Build v1 con Kaniko, ciclo v1 a v2, selfHeal, rollback y los ejercicios de romper a propósito.</p>
+      </div>
+    </div>
+    <div class="callout info" style="margin-top:18px">La regla de las tres etapas: <strong>si algo falla en la etapa 3, la causa casi siempre está en la 2.</strong> Y si no entendiste la 1, no vas a poder diagnosticar ninguna de las dos.</div>
+  </div>
+
+  <div class="slide slide-content">
+    <div class="slide-header">Requisitos — <span>antes de empezar</span></div>
+    <table>
+      <thead><tr><th>Requisito</th><th>Cómo se verifica</th><th>Por qué</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Cluster y kubectl</strong></td><td><code>kubectl get nodes</code></td><td class="muted">Todos los nodos en <code>Ready</code></td></tr>
+        <tr><td><strong>Una sola StorageClass default</strong></td><td><code>kubectl get sc</code></td><td class="muted">El workspace de Tekton pide un PVC sin declarar clase</td></tr>
+        <tr><td><strong>Cuenta de Docker Hub + token</strong></td><td>En la web, <em>Account Settings → Security</em></td><td class="muted">Kaniko necesita empujar la imagen</td></tr>
+        <tr><td><strong>Cuenta de GitHub + autenticación</strong></td><td><code>ssh -T git@github.com</code></td><td class="muted">Sin esto no hay <code>git push</code>, y sin push no hay GitOps</td></tr>
+        <tr><td><strong>Puerto 30443 abierto</strong></td><td><code>firewall-cmd --list-ports</code></td><td class="muted">Es por donde entra la UI de ArgoCD</td></tr>
+        <tr><td><strong>CLIs instalados</strong></td><td><code>git</code> · <code>kubectl</code> · <code>tkn</code> · <code>argocd</code></td><td class="muted">Los dos últimos se instalan en la etapa 2</td></tr>
+      </tbody>
+    </table>
+    <div class="callout warn" style="margin-top:14px">Los dos que más tiempo cuestan en clase y nunca aparecen en los tutoriales: <strong>dos StorageClass marcadas <code>default</code></strong> (el PVC del workspace deja de ser predecible) y <strong>la autenticación de GitHub</strong>, que puede comerse media clase si se intenta con contraseña.</div>
+  </div>
+
+  <div class="slide slide-content">
+    <div class="slide-header">Las tres piezas y <span>para qué sirve cada una</span></div>
+    <div class="cols c3">
+      <div class="card accent-blue"><h3>📁 GitHub</h3>
+        <p class="muted small"><strong>Su trabajo:</strong> guardar el estado deseado. No es "donde respaldo el código": es la única fuente de verdad que el cluster obedece.</p>
+        <p class="muted small" style="margin-top:8px"><strong>Lo que vive ahí:</strong> <code>app/</code> con el código y <code>k8s/</code> con los manifiestos.</p>
+        <p class="muted small" style="margin-top:8px"><strong>Cómo se le habla:</strong> <code>git</code></p>
+      </div>
+      <div class="card accent-purple"><h3>🔨 Tekton</h3>
+        <p class="muted small"><strong>Su trabajo:</strong> construir. Toma el código de Git y produce una imagen en el registro. Es CI, y corre <em>dentro</em> del cluster: cada paso es un contenedor.</p>
+        <p class="muted small" style="margin-top:8px"><strong>Lo que crea:</strong> <code>Task</code>, <code>Pipeline</code>, <code>PipelineRun</code></p>
+        <p class="muted small" style="margin-top:8px"><strong>Cómo se le habla:</strong> <code>tkn</code> y <code>kubectl</code></p>
+      </div>
+      <div class="card accent-green"><h3>🔄 ArgoCD</h3>
+        <p class="muted small"><strong>Su trabajo:</strong> desplegar y vigilar. Compara sin descanso lo que dice Git contra lo que hay en el cluster, y corrige la diferencia. Es CD.</p>
+        <p class="muted small" style="margin-top:8px"><strong>Lo que crea:</strong> <code>Application</code></p>
+        <p class="muted small" style="margin-top:8px"><strong>Cómo se le habla:</strong> <code>argocd</code> y la UI</p>
+      </div>
+    </div>
+    <div class="flow" style="margin-top:20px">
+      <div class="flow-box blue">git push</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box purple">Tekton construye</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box yellow">imagen en el registro</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box green">ArgoCD despliega</div>
+    </div>
+    <div class="callout info small" style="margin-top:14px">Ninguna de las tres sabe de las otras dos. Lo único que comparten es Git: Tekton lee de ahí y ArgoCD lee de ahí. Esa independencia es la que hace que el flujo sea reemplazable pieza por pieza.</div>
+  </div>
+
+  <div class="slide slide-content">
+    <div class="slide-header">GitHub — <span>repositorio y autenticación</span></div>
+    <div class="cols">
+      <div class="card accent-blue"><h3>Qué significa aquí "fuente de verdad"</h3>
+        <p class="muted small">ArgoCD mira <strong>una rama</strong> de <strong>una carpeta</strong> de <strong>un repo</strong>. En este lab: <code>main</code>, carpeta <code>k8s/</code>.</p>
+        <p class="muted small" style="margin-top:8px">Consecuencia que sorprende a todos: un <code>git push</code> a <code>main</code> <strong>es un despliegue</strong>. No hay botón de confirmar. Por eso el trabajo serio va en rama y <code>main</code> se mueve cuando el cambio ya está revisado.</p>
+        <div class="callout warn small" style="margin-top:10px">Lo que está en <code>tekton/</code> y <code>argocd/</code> ArgoCD <strong>no</strong> lo mira. Esos se aplican a mano con <code>kubectl</code>.</div>
+      </div>
+      <div class="card accent-yellow"><h3>Las tres formas de autenticarse</h3>
+        <pre class="sm"><span class="cm"># 1. Token dentro de la URL del remote</span>
+git remote set-url origin \
+  https://usuario:TOKEN@github.com/...</pre>
+        <div class="callout danger small" style="margin-top:8px"><strong>Nunca.</strong> El token queda en texto plano en <code>.git/config</code> y lo imprime cualquier <code>git remote -v</code>. Si la VM es compartida, está filtrado.</div>
+        <pre class="sm" style="margin-top:10px"><span class="cm"># 2. Helper de la CLI de GitHub</span>
+gh auth login
+gh auth setup-git</pre>
+        <pre class="sm" style="margin-top:10px"><span class="cm"># 3. SSH — la mejor para una VM de clase</span>
+ssh-keygen -t ed25519 -C "master01" -N ""
+gh ssh-key add ~/.ssh/id_ed25519.pub
+git remote set-url origin \
+  git@github.com:USUARIO/page-public-demo.git
+ssh -T git@github.com</pre>
+      </div>
+    </div>
+    <div class="callout info small" style="margin-top:14px">GitHub quitó la autenticación por contraseña en 2021. Si ves <code>Password authentication is not supported</code>, no es que escribiste mal la contraseña: es que ese método ya no existe. Y si ves <code>403 Write access not granted</code>, sí hay token pero no tiene alcance sobre <em>ese</em> repositorio.</div>
+  </div>
+
+  <div class="slide slide-content">
+    <div class="slide-header">Comandos básicos — <span>los que usaremos hoy</span></div>
+    <div class="cols c3">
+      <div class="card accent-blue"><h3>git</h3>
+        <pre class="sm">git status
+git switch -c mi-rama
+git add k8s/deployment.yaml
+git commit -m "mensaje"
+git push
+<span class="cm"># deshacer el último commit</span>
+git revert HEAD
+<span class="cm"># ver qué dice Git, no el disco</span>
+git show HEAD:k8s/deployment.yaml</pre>
+      </div>
+      <div class="card accent-purple"><h3>tkn</h3>
+        <pre class="sm">tkn version
+tkn task list -n tekton-pipelines
+tkn pipeline list -n tekton-pipelines
+tkn pipelinerun list -n tekton-pipelines
+<span class="cm"># los logs del último run, en vivo</span>
+tkn pipelinerun logs --last -f \
+  -n tekton-pipelines</pre>
+        <div class="callout warn small" style="margin-top:8px"><code>tkn</code> usa el namespace actual. Sin <code>-n</code> dirá <em>No PipelineRuns found</em> aunque existan.</div>
+      </div>
+      <div class="card accent-green"><h3>argocd</h3>
+        <pre class="sm">argocd login IP:30443 --insecure
+argocd app list
+argocd app get page-demo
+<span class="cm"># sin esperar los 2-3 min</span>
+argocd app get page-demo --refresh
+argocd app diff page-demo
+argocd app history page-demo
+argocd app sync page-demo</pre>
+      </div>
+    </div>
+    <div class="cols" style="margin-top:16px">
+      <div class="card accent-yellow"><h3>kubectl — los que más se repiten hoy</h3>
+        <pre class="sm">kubectl get pods -n demo -w
+kubectl get applications -n argocd
+kubectl -n argocd logs statefulset/argocd-application-controller --tail=50
+<span class="cm"># qué imagen corre de verdad cada pod</span>
+kubectl -n demo get pods -o custom-columns=\
+NODO:.spec.nodeName,IMG:.status.containerStatuses[0].imageID</pre>
+      </div>
+      <div class="card accent-blue"><h3>El orden mental</h3>
+        <ul class="step-list">
+          <li><span class="step-num">1</span><div><code>git</code> para cambiar <strong>lo que debería ser</strong></div></li>
+          <li><span class="step-num purple">2</span><div><code>tkn</code> para ver <strong>cómo se construyó</strong></div></li>
+          <li><span class="step-num green">3</span><div><code>argocd</code> para ver <strong>si el cluster ya obedeció</strong></div></li>
+          <li><span class="step-num">4</span><div><code>kubectl</code> para ver <strong>lo que de verdad está corriendo</strong></div></li>
+        </ul>
+        <div class="callout info small" style="margin-top:8px">Cuando algo no cuadra, recórrelos en ese orden. El error casi nunca está donde se ve el síntoma.</div>
+      </div>
+    </div>
+  </div>
+
+<!-- ══════════════════════════════════════════════
        SLIDE 3 — SECCIÓN: GITOPS
   ══════════════════════════════════════════════ -->
   <div class="slide slide-section">
@@ -811,9 +1013,10 @@ git push
   deployment/page-demo \
   -n demo
 <span class="cm"># ArgoCD revertirá de vuelta</span></pre>
-        <p style="font-size:12px; color:var(--red); margin-top:8px;">selfHeal lo deshace en ~10s</p>
+        <p style="font-size:12px; color:var(--red); margin-top:8px;">selfHeal lo deshace en 2–3 min</p>
       </div>
     </div>
+    <div class="callout info small" style="margin-top:14px">Medido en este cluster: tras el <code>git push</code>, ArgoCD tarda <strong>2 a 3 minutos</strong> en reaccionar — el <code>expiry: 2m0s</code> de su comparación más la caché de revisión del repo-server. Si no quieres esperar frente al grupo, fuérzalo: <code>argocd app get page-demo --refresh</code> sincroniza en dos segundos.</div>
   </div>
 
   <!-- ══════════════════════════════════════════════
@@ -914,7 +1117,72 @@ git push
   <!-- ══════════════════════════════════════════════
        SLIDE 30 — CIERRE
   ══════════════════════════════════════════════ -->
-  <div class="slide slide-close" style="background: radial-gradient(ellipse at 50% 40%, #0e2a1a 0%, var(--bg) 70%);">
+  <!-- ═══ EJERCICIOS 2.5H — INICIO ═══ -->
+<div class="slide slide-content plan-25">
+  <div class="slide-header">Práctica guiada · <span>2.5 horas</span></div>
+  <table>
+    <tr><th>Min</th><th>Bloque</th><th>Qué se corre</th></tr>
+    <tr><td><span class="badge blue">15</span></td><td><strong>GitOps y arquitectura</strong><div class="muted small">Los 4 principios · app/ vs k8s/</div></td>
+      <td class="muted">Sin teclado: el diagrama del flujo y la regla del tag</td></tr>
+    <tr><td><span class="badge blue">25</span></td><td><strong>Instalar Tekton</strong></td>
+      <td><code>apply -f …/pipeline/latest/release.yaml</code> · <code>label ns tekton-pipelines enforce=privileged</code> · <code>tkn version</code> · Secret <code>docker-credentials</code></td></tr>
+    <tr><td><span class="badge blue">25</span></td><td><strong>Pipeline v1 con Kaniko</strong></td>
+      <td><code>apply -f tekton/02… 03… 04…</code> · <code>apply -f tekton/05-pipelinerun-v1.yaml</code> · <code>tkn pipelinerun logs -f</code></td></tr>
+    <tr><td><span class="badge yellow">10</span></td><td><strong>Descanso</strong></td><td class="muted">Mientras Kaniko hace el push</td></tr>
+    <tr><td><span class="badge blue">20</span></td><td><strong>Instalar ArgoCD</strong></td>
+      <td><code>apply -n argocd -f install.yaml</code> · <code>patch svc argocd-server</code> (NodePort 30443) · contraseña inicial</td></tr>
+    <tr><td><span class="badge blue">25</span></td><td><strong>Ciclo v1 → v2</strong></td>
+      <td><code>apply -f argocd/application.yaml</code> · editar <code>index.html</code> y el tag · <code>git push</code> · <code>apply -f tekton/05-pipelinerun-v2.yaml</code></td></tr>
+    <tr><td><span class="badge green">30</span></td><td><strong>selfHeal, rollback y ejercicios con cambio</strong><div class="muted small">La siguiente diapositiva</div></td>
+      <td><code>delete deployment page-demo -n demo</code> · <code>git revert</code> · rollback desde la UI</td></tr>
+  </table>
+  <div class="callout info small" style="margin-top:12px">Si el <code>git push</code> del bloque de v2 falla por autenticación, el token PAT en la URL del remote lo resuelve: está en la tabla de errores reales de esta clase.</div>
+</div>
+
+<div class="slide slide-content ej-25">
+  <div class="slide-header">Ejercicios con un cambio · <span>predice, aplica, explica</span></div>
+  <p class="muted small" style="margin-bottom:10px">Regla: escribe tu predicción <strong>antes</strong> de hacer <code>push</code>. Cada ejercicio toca una sola cosa, para que la causa quede clara.</p>
+  <div class="cols">
+    <div class="card accent-yellow"><h3>1 · Cambia la app pero no el tag</h3>
+      <pre class="sm"><span class="cm"># edita app/index.html (color, texto)</span>
+<span class="cm"># NO toques k8s/deployment.yaml</span>
+git commit -am "feat: v3 sin tag" &amp;&amp; git push
+kubectl get application -n argocd</pre>
+      <div class="callout warn small">❓ ¿ArgoCD queda <code>Synced</code> u <code>OutOfSync</code>? ¿Despliega algo? ¿Y si además lanzas el PipelineRun? Explica por qué el tag es la señal y no el commit.</div>
+    </div>
+    <div class="card accent-purple"><h3>2 · Quita el NFS del workspace</h3>
+      <pre class="sm"><span class="cm"># en 05-pipelinerun-v1.yaml:</span>
+<span class="cm"># volumeClaimTemplate (nfs-csi) → emptyDir: {}</span>
+kubectl apply -f tekton/05-pipelinerun-v1.yaml
+tkn pipelinerun logs -f -n tekton-pipelines</pre>
+      <div class="callout info small">❓ ¿Falla <code>git-clone</code> o <code>build-push</code>? ¿Con qué mensaje? ¿Puede pasar que funcione <em>por casualidad</em>? Qué tendría que ocurrir con los nodos para eso.</div>
+    </div>
+  </div>
+  <div class="cols c3" style="margin-top:14px">
+    <div class="card accent-blue"><h3>3 · Apaga el selfHeal</h3>
+      <pre class="sm"><span class="cm"># application.yaml: selfHeal: true → false</span>
+kubectl apply -f argocd/application.yaml
+kubectl delete deployment page-demo -n demo</pre>
+      <div class="callout info small">❓ ¿Qué muestra ArgoCD y qué <em>no</em> hace? Diferencia entre detectar el drift y corregirlo.</div>
+      <p class="muted small">Regrésalo a <code>true</code> y repite: cronometra los segundos.</p>
+    </div>
+    <div class="card accent-red"><h3>4 · Borra un archivo de Git</h3>
+      <pre class="sm">git rm k8s/service.yaml
+git commit -m "quita el service" &amp;&amp; git push
+kubectl get svc -n demo</pre>
+      <div class="callout warn small">❓ Con <code>prune: true</code>, ¿sobrevive el Service? ¿Cuándo <em>no</em> querrías prune en producción?</div>
+      <p class="muted small">Recupéralo con <code>git revert HEAD &amp;&amp; git push</code></p>
+    </div>
+    <div class="card accent-green"><h3>5 · Escala a mano con selfHeal activo</h3>
+      <pre class="sm">kubectl scale deployment page-demo -n demo --replicas=5
+kubectl get pods -n demo -w</pre>
+      <div class="callout info small">❓ ¿Cuántos Pods quedan y en cuántos segundos? ¿Quién ganó: tu <code>kubectl</code> o el YAML de Git? Explícalo con la palabra <em>reconciliación</em>.</div>
+    </div>
+  </div>
+</div>
+<!-- ═══ EJERCICIOS 2.5H — FIN ═══ -->
+
+<div class="slide slide-close" style="background: radial-gradient(ellipse at 50% 40%, #0e2a1a 0%, var(--bg) 70%);">
     <div class="close-icon">🚀</div>
     <h2>Clase 4 completada</h2>
     <p style="color:var(--muted); font-size:18px; margin-bottom:32px;">
@@ -950,6 +1218,9 @@ git push
   <button onclick="prev()">← Prev</button>
   <span id="counter">1 / 30</span>
   <button onclick="next()">Next →</button>
+  <a class="navlink" href="index.html" title="Índice del bootcamp">🏠 Inicio</a>
+  <a class="navlink" href="evaluacion/examen-modulo1.html" target="_blank" rel="noopener" title="Examen práctico del Módulo 1">📝 Examen</a>
+  <a class="navlink alt" href="evaluacion/resultados.html" target="_blank" rel="noopener" title="Resultados del examen del Módulo 1">📊 Resultados</a>
   <span style="margin-left:8px; font-size:11px; opacity:.5">← → o espace</span>
 </nav>
 
