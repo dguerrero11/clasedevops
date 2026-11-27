@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Clase 6 · La cadena que no estaba conectada</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --border: #30363d;
+    --accent: #238636;
+    --accent2: #1f6feb;
+    --accent3: #a371f7;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --yellow: #d29922;
+    --red: #da3633;
+    --cyan: #39c5cf;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* ── SLIDE CONTAINER ── */
+  .deck { width: 100vw; height: 100vh; position: relative; }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 48px 64px;
+    opacity: 0;
+    transition: opacity .35s ease;
+  }
+  .slide.active { display: flex; opacity: 1; }
+
+  /* ── NAVIGATION ── */
+  .nav {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: rgba(22,27,34,.9);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 8px 20px;
+    font-size: 13px;
+    color: var(--muted);
+    backdrop-filter: blur(8px);
+    z-index: 100;
+  }
+  .nav button {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 4px 14px;
+    cursor: pointer;
+    font-size: 14px;
+    transition: background .2s;
+  }
+  .nav button:hover { background: var(--accent2); border-color: var(--accent2); }
+
+  .progress {
+    position: fixed;
+    top: 0; left: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--accent2), var(--accent3));
+    transition: width .3s ease;
+    z-index: 200;
+  }
+
+  /* ── SLIDE TYPES ── */
+
+  /* COVER */
+  .slide-cover { background: radial-gradient(ellipse at 60% 40%, #0e2a4d 0%, var(--bg) 70%); }
+  .slide-cover .eyebrow {
+    font-size: 13px; letter-spacing: .12em; text-transform: uppercase;
+    color: var(--accent2); margin-bottom: 16px; font-weight: 600;
+  }
+  .slide-cover h1 {
+    font-size: clamp(32px, 5vw, 58px);
+    font-weight: 800;
+    line-height: 1.1;
+    text-align: center;
+    margin-bottom: 20px;
+  }
+  .slide-cover h1 span { color: var(--accent2); }
+  .slide-cover .subtitle {
+    font-size: 18px; color: var(--muted); text-align: center; max-width: 640px;
+  }
+  .slide-cover .tags { display: flex; gap: 10px; margin-top: 32px; flex-wrap: wrap; justify-content: center; }
+  .tag {
+    background: rgba(31,111,235,.15);
+    border: 1px solid rgba(31,111,235,.4);
+    color: var(--accent2);
+    padding: 4px 14px; border-radius: 999px; font-size: 13px;
+  }
+  .tag.green { background: rgba(35,134,54,.15); border-color: rgba(35,134,54,.4); color: var(--accent); }
+  .tag.purple { background: rgba(163,113,247,.15); border-color: rgba(163,113,247,.4); color: var(--accent3); }
+  .tag.yellow { background: rgba(210,153,34,.15); border-color: rgba(210,153,34,.4); color: var(--yellow); }
+
+  /* SECTION DIVIDER */
+  .slide-section {
+    background: linear-gradient(135deg, #0e1e3d 0%, var(--bg) 100%);
+    text-align: center;
+  }
+  .slide-section .section-num {
+    font-size: 80px; font-weight: 900; line-height: 1;
+    background: linear-gradient(135deg, var(--accent2), var(--accent3));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    margin-bottom: 12px;
+  }
+  .slide-section h2 { font-size: clamp(28px, 4vw, 48px); font-weight: 800; margin-bottom: 12px; }
+  .slide-section p { color: var(--muted); font-size: 18px; }
+
+  /* CONTENT */
+  .slide-content { align-items: flex-start; }
+  .slide-content .slide-header {
+    font-size: clamp(22px, 3vw, 36px); font-weight: 700;
+    margin-bottom: 32px; width: 100%;
+    border-bottom: 2px solid var(--border);
+    padding-bottom: 16px;
+  }
+  .slide-content .slide-header span { color: var(--accent2); }
+
+  /* TWO COLUMNS */
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; width: 100%; }
+  .cols.c3 { grid-template-columns: 1fr 1fr 1fr; }
+
+  /* CARDS */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+  }
+  .card h3 { font-size: 16px; font-weight: 700; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+  .card p, .card li { font-size: 15px; color: var(--muted); line-height: 1.7; }
+  .card ul { padding-left: 18px; }
+  .card.accent-blue { border-top: 3px solid var(--accent2); }
+  .card.accent-green { border-top: 3px solid var(--accent); }
+  .card.accent-purple { border-top: 3px solid var(--accent3); }
+  .card.accent-yellow { border-top: 3px solid var(--yellow); }
+
+  /* LIST */
+  .step-list { list-style: none; width: 100%; }
+  .step-list li {
+    display: flex; align-items: flex-start; gap: 16px;
+    padding: 14px 0; border-bottom: 1px solid var(--border);
+    font-size: 16px; line-height: 1.5;
+  }
+  .step-list li:last-child { border: none; }
+  .step-num {
+    min-width: 32px; height: 32px;
+    background: var(--accent2); border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700; color: #fff;
+    flex-shrink: 0;
+  }
+  .step-num.green { background: var(--accent); }
+  .step-num.purple { background: var(--accent3); }
+
+  /* CODE */
+  pre {
+    background: #010409;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 24px;
+    font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+    font-size: 14px;
+    line-height: 1.7;
+    overflow-x: auto;
+    width: 100%;
+    color: #e6edf3;
+  }
+  .kw { color: #ff7b72; }
+  .str { color: #a5d6ff; }
+  .cm { color: var(--muted); font-style: italic; }
+  .hi { color: var(--accent); font-weight: 600; }
+  .hi2 { color: var(--accent2); font-weight: 600; }
+  .hi3 { color: var(--accent3); }
+
+  /* FLOW DIAGRAM */
+  .flow {
+    display: flex; align-items: center; gap: 0;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px 24px; width: 100%;
+    flex-wrap: wrap; justify-content: center;
+  }
+  .flow-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 18px;
+    text-align: center;
+    font-size: 14px; font-weight: 600;
+    min-width: 110px;
+  }
+  .flow-box .icon { font-size: 22px; display: block; margin-bottom: 4px; }
+  .flow-box.blue { border-color: var(--accent2); color: var(--accent2); }
+  .flow-box.green { border-color: var(--accent); color: var(--accent); }
+  .flow-box.purple { border-color: var(--accent3); color: var(--accent3); }
+  .flow-box.yellow { border-color: var(--yellow); color: var(--yellow); }
+  .flow-arrow { color: var(--muted); font-size: 22px; margin: 0 4px; }
+
+  /* BADGE */
+  .badge {
+    display: inline-block; padding: 3px 12px; border-radius: 999px;
+    font-size: 12px; font-weight: 700;
+  }
+  .badge.blue { background: rgba(31,111,235,.2); color: var(--accent2); border: 1px solid rgba(31,111,235,.4); }
+  .badge.green { background: rgba(35,134,54,.2); color: var(--accent); border: 1px solid rgba(35,134,54,.4); }
+  .badge.red { background: rgba(218,54,51,.2); color: var(--red); border: 1px solid rgba(218,54,51,.4); }
+
+  /* CALLOUT */
+  .callout {
+    width: 100%;
+    border-radius: 10px;
+    padding: 16px 20px;
+    font-size: 15px;
+    line-height: 1.6;
+    margin: 8px 0;
+  }
+  .callout.info { background: rgba(31,111,235,.1); border-left: 4px solid var(--accent2); }
+  .callout.warn { background: rgba(210,153,34,.1); border-left: 4px solid var(--yellow); }
+  .callout.success { background: rgba(35,134,54,.1); border-left: 4px solid var(--accent); }
+  .callout.danger { background: rgba(218,54,51,.1); border-left: 4px solid var(--red); }
+  .callout strong { font-weight: 700; }
+
+  /* BIG QUESTION */
+  .big-q {
+    font-size: clamp(22px, 3.5vw, 42px);
+    font-weight: 800;
+    text-align: center;
+    color: var(--accent2);
+    line-height: 1.3;
+    max-width: 800px;
+    margin-bottom: 24px;
+  }
+
+  /* DEMO SLIDE */
+  .slide-demo { background: radial-gradient(ellipse at 30% 70%, #0e2a1a 0%, var(--bg) 70%); }
+  .demo-label {
+    font-size: 13px; letter-spacing: .15em; text-transform: uppercase;
+    color: var(--accent); font-weight: 700; margin-bottom: 16px;
+  }
+  .demo-title { font-size: clamp(28px, 4vw, 48px); font-weight: 800; margin-bottom: 24px; text-align: center; }
+
+  /* TABLE */
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th { background: var(--surface); color: var(--muted); font-weight: 600;
+       text-align: left; padding: 10px 16px; border-bottom: 2px solid var(--border); }
+  td { padding: 12px 16px; border-bottom: 1px solid var(--border); }
+  tr:last-child td { border: none; }
+  tr:hover td { background: rgba(255,255,255,.02); }
+
+  /* CLOSE SLIDE */
+  .slide-close { text-align: center; }
+  .close-icon { font-size: 64px; margin-bottom: 16px; }
+  .slide-close h2 { font-size: 36px; font-weight: 800; margin-bottom: 12px; }
+
+  /* KEYBOARD HINT */
+  .kbd {
+    display: inline-block;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 7px;
+    font-size: 12px;
+    font-family: monospace;
+  }
+
+  /* ── Botones de evaluación en la barra ── */
+  .nav a.navlink {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 4px 12px;
+    font-size: 13px;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background .2s, border-color .2s;
+  }
+  .nav a.navlink:hover { background: var(--accent); border-color: var(--accent); }
+  .nav a.navlink.alt:hover { background: var(--accent3, var(--accent2)); border-color: var(--accent3, var(--accent2)); }
+  /* EVAL-CSS-INICIO */
+  /* ── Botones de evaluación en la barra ── */
+  .nav a.navlink {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 4px 12px;
+    font-size: 13px;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background .2s, border-color .2s;
+  }
+  .nav a.navlink:hover { background: var(--accent); border-color: var(--accent); }
+  .nav a.navlink.alt:hover { background: var(--accent3, var(--accent2)); border-color: var(--accent3, var(--accent2)); }
+
+  /* ── Diapositivas de práctica y ejercicios (2.5 h) ── */
+  .plan-25 table, .plan-25 .tbl { table-layout: fixed; width: 100%; }
+  .plan-25 table th, .plan-25 table td { overflow-wrap: anywhere; }
+  .plan-25 table td:first-child, .plan-25 table th:first-child { width: 76px; }
+  .plan-25 table td:nth-child(2) { width: 24%; }
+  .plan-25 .tbl td:nth-child(3), .plan-25 .tbl th:nth-child(3) { width: 74px; }
+  .plan-25 code { white-space: normal; overflow-wrap: anywhere; }
+  .ej-25 .cols, .ej-25 .g2, .ej-25 .col { min-width: 0; gap: 16px; }
+  .ej-25 .card { min-width: 0; padding: 16px 18px; }
+  .ej-25 .card h3 { font-size: 15px; margin-bottom: 8px; }
+  .ej-25 pre { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere;
+    font-size: 12px; line-height: 1.5; padding: 10px 12px; }
+  .ej-25 .callout, .ej-25 .note { padding: 8px 12px; }
+  /* EVAL-CSS-FIN */
+</style>
+</head>
+<body>
+
+<div class="progress" id="progress"></div>
+
+<div class="deck" id="deck">
+
+  <!-- ══ 1 — PORTADA ══ -->
+  <div class="slide slide-cover active">
+    <div class="eyebrow">Bootcamp Kubernetes · Clase 6 de 6</div>
+    <h1>La cadena que<br><span>no estaba conectada</span></h1>
+    <p class="subtitle">Tekton construía un tag que nadie desplegaba. Argo CD decía <code>Synced</code> y <code>Healthy</code> mientras tres réplicas servían dos páginas distintas. Todo esto pasó en este cluster, anoche.</p>
+    <div class="tags">
+      <span class="tag purple">Tekton v1.6.0</span>
+      <span class="tag">Argo CD v3.4.2</span>
+      <span class="tag green">digests</span>
+      <span class="tag yellow">tags mutables</span>
+      <span class="tag red">drift invisible</span>
+      <span class="tag purple">GitOps real</span>
+    </div>
+  </div>
+
+  <!-- ══ 2 — AGENDA ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">Ruta de la <span>clase</span></div>
+    <table>
+      <tr><th>Parte</th><th>Tema</th><th>Pregunta que responde</th></tr>
+      <tr><td><span class="badge purple">01</span></td><td><strong>Validar la instalación</strong></td><td class="muted">¿Cómo se comprueba que Argo CD y Tekton están bien, y no solo "arriba"?</td></tr>
+      <tr><td><span class="badge red">02</span></td><td><strong>Tres réplicas, dos páginas</strong></td><td class="muted">El Deployment dice 3 réplicas iguales. ¿Lo son?</td></tr>
+      <tr><td><span class="badge red">03</span></td><td><strong>Tags mutables</strong></td><td class="muted">¿Por qué el mismo <code>:v2</code> da imágenes distintas en cada nodo?</td></tr>
+      <tr><td><span class="badge yellow">04</span></td><td><strong>Los puntos ciegos de Argo CD</strong></td><td class="muted">¿Qué no detecta <code>selfHeal</code>, aunque esté en <code>true</code>?</td></tr>
+      <tr><td><span class="badge yellow">05</span></td><td><strong>El eslabón que falta</strong></td><td class="muted">¿Qué conecta a Tekton con Argo CD? Hoy: nada.</td></tr>
+      <tr><td><span class="badge green">06</span></td><td><strong>Cerrar la cadena</strong></td><td class="muted">¿Cómo se despliega por digest y quién lo escribe en Git?</td></tr>
+      <tr><td><span class="badge green">07</span></td><td><strong>Arreglar el repo</strong></td><td class="muted">¿Qué archivos hay que corregir y en qué orden?</td></tr>
+    </table>
+    <div class="callout info small" style="margin-top:14px">Los manifiestos son los del repo <code>page-public-demo</code>: <code>k8s/</code>, <code>tekton/</code> y <code>argocd/</code>. El cluster ya tiene Argo CD en <code>:30443</code>, el Tekton Dashboard en <code>:30931</code> y la app en <code>:31080</code>.</div>
+  </div>
+
+  <!-- ══ 3 — SECCIÓN 1 ══ -->
+  <div class="slide slide-section">
+    <div class="section-num">01</div>
+    <h2>Validar la <span>instalación</span></h2>
+    <p>Pods <code>Running</code> no es lo mismo que "bien configurado". Hay cuatro capas que comprobar.</p>
+  </div>
+
+  <!-- ══ 4 — VALIDACIÓN ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">Las cuatro capas de una <span>validación</span></div>
+    <div class="cols c3">
+      <div class="card accent-blue"><h3>1 · Existe</h3>
+        <pre class="sm">kubectl get pods -n argocd
+kubectl get pods -n tekton-pipelines
+kubectl api-resources --api-group=argoproj.io
+kubectl api-resources --api-group=tekton.dev</pre>
+        <p class="small muted">CRDs y pods. La capa que todos revisan.</p>
+      </div>
+      <div class="card accent-purple"><h3>2 · Admite</h3>
+        <pre class="sm">kubectl get validatingwebhookconfigurations | grep tekton</pre>
+        <div class="callout warn small" style="margin-top:10px">Sin webhook, Tekton acepta manifiestos inválidos y fallan hasta la ejecución. Es la capa que nadie revisa.</div>
+      </div>
+      <div class="card accent-green"><h3>3 · Resuelve</h3>
+        <pre class="sm">argocd repo list
+argocd cluster list
+kubectl get storageclass</pre>
+        <p class="small muted">Credenciales, conectividad y almacenamiento. Aquí vive la mayoría de las fallas reales.</p>
+      </div>
+    </div>
+    <div class="cols" style="margin-top:16px">
+      <div class="card accent-yellow"><h3>4 · Ejecuta</h3>
+        <p class="small">La única capa que prueba algo de verdad: un <code>TaskRun</code> mínimo de punta a punta.</p>
+        <pre class="sm">apiVersion: tekton.dev/v1
+kind: TaskRun
+metadata:
+  generateName: smoke-
+spec:
+  taskSpec:
+    steps:
+      - name: hola
+        image: alpine:3.20
+        script: |
+          echo "Tekton OK"</pre>
+      </div>
+      <div class="card accent-red"><h3>Lo que encontramos en las capas 3 y 4</h3>
+        <ul class="step-list">
+          <li><span class="step-num">1</span><div><strong>Dos StorageClass marcadas <code>default</code></strong>. Un PVC sin clase ya no es predecible: 1.28 resuelve tomando la más reciente.</div></li>
+          <li><span class="step-num">2</span><div><strong>Sin metrics-server</strong>. <code>kubectl top</code> y los HPA no funcionaban.</div></li>
+          <li><span class="step-num">3</span><div><strong>Un PipelineRun fallido</strong> con <code>InvalidWorkspaceBindings</code> desde hacía 27 semanas.</div></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ 5 — EL WORKSPACE ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">El error que Tekton rechaza <span>antes de crear un Pod</span></div>
+    <div class="cols">
+      <div class="card accent-red"><h3>El mensaje completo</h3>
+        <pre class="sm">[User error] PipelineRun doesn't bind
+Pipeline build-and-deploy's Workspaces
+correctly: pipeline requires workspace
+with name <span class="str">"shared-source"</span> be provided
+by pipelinerun</pre>
+        <p class="small muted">Duración del run: <code>0s</code>. No se creó ni un contenedor.</p>
+      </div>
+      <div class="card accent-green"><h3>La causa, en una tabla</h3>
+        <table class="tbl"><tr><th>Objeto</th><th>Workspace</th></tr>
+          <tr><td>Pipeline declara</td><td><code>shared-source</code></td></tr>
+          <tr><td>Run que funcionó</td><td><code>shared-source</code> ✅</td></tr>
+          <tr><td>Run que falló</td><td><code>shared-data</code> ❌</td></tr>
+        </table>
+        <div class="callout info small" style="margin-top:10px">Un nombre. El <code>volumeClaimTemplate</code> era idéntico en los dos.</div>
+      </div>
+    </div>
+    <div class="callout success small" style="margin-top:16px">Esto es el <strong>validating webhook</strong> de la capa 2 haciendo su trabajo: el error se detecta en admisión, con un mensaje que nombra exactamente el workspace que falta. Compáralo con lo que sigue, donde nada falla y nada avisa.</div>
+  </div>
+
+  <!-- ══ 6 — SECCIÓN 2 ══ -->
+  <div class="slide slide-section">
+    <div class="section-num">02</div>
+    <h2>Tres réplicas, <span>dos páginas</span></h2>
+    <p>El Deployment pide 3 réplicas de la misma imagen. Los usuarios recibían dos sitios distintos.</p>
+  </div>
+
+  <!-- ══ 7 — EL HALLAZGO ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">Todo verde, y <span>mal</span></div>
+    <div class="cols">
+      <div class="card accent-green"><h3>Lo que reportaban las herramientas</h3>
+        <pre class="sm">$ kubectl -n demo get pods
+page-demo-...-5xjr4   1/1   Running
+page-demo-...-ff5lb   1/1   Running
+page-demo-...-zghp8   1/1   Running
+
+$ argocd app get page-demo
+Sync Status:     Synced to main (f21fca2)
+Health Status:   Healthy</pre>
+        <p class="small muted">Tres pods listos. Sincronizado con Git. Sano.</p>
+      </div>
+      <div class="card accent-red"><h3>Lo que corría de verdad</h3>
+        <pre class="sm"><span class="cm"># mismo tag :v2 en los tres</span>
+worker01  sha256:<span class="str">2c9a1a3a</span>...
+worker02  sha256:<span class="str">2c9a1a3a</span>...
+worker03  sha256:<span class="str">934cd73f</span>...</pre>
+        <div class="callout danger small" style="margin-top:10px">Dos builds distintos sirviendo detrás del mismo Service, repartidos por el balanceo. Durante meses.</div>
+      </div>
+    </div>
+    <div class="callout warn small" style="margin-top:16px">El comando que lo revela no es <code>get pods</code>, es <code>imageID</code>: el campo que guarda el <strong>digest</strong> de lo que el nodo realmente bajó, no el tag que pediste.</div>
+    <pre class="sm" style="margin-top:8px">kubectl -n demo get pods -o custom-columns=NODO:.spec.nodeName,IMAGEN:.status.containerStatuses[0].imageID</pre>
+  </div>
+
+  <!-- ══ 8 — LA PRUEBA ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">De la sospecha a la <span>prueba</span></div>
+    <div class="cols c3">
+      <div class="card accent-blue"><h3>1 · El contenido difiere</h3>
+        <pre class="sm">for p in $(kubectl -n demo get pods -o name)
+do
+  kubectl -n demo exec $p -- md5sum \
+    /usr/share/nginx/html/index.html
+done</pre>
+        <pre class="sm" style="margin-top:8px">5xjr4  <span class="str">3fc48350</span>...
+ff5lb  <span class="str">3fc48350</span>...
+knhmh  <span class="str">fa239ca2</span>...</pre>
+      </div>
+      <div class="card accent-purple"><h3>2 · Qué cambió</h3>
+        <pre class="sm">diff index-viejo.html index-actual.html</pre>
+        <pre class="sm" style="margin-top:8px">6c6
+&lt; &lt;title&gt;Bootcamp Kubernetes
+  — Demo App&lt;/title&gt;
+---
+&gt; &lt;title&gt;Bootcamp Kubernetes
+  <span class="str">temas selectos</span> — Demo App&lt;/title&gt;</pre>
+        <p class="small muted">El título del curso. La mayoría de los pods servía el del semestre pasado.</p>
+      </div>
+      <div class="card accent-green"><h3>3 · Sin desplegar nada</h3>
+        <pre class="sm">kubectl -n demo run inspect-viejo \
+  --image=IMG@sha256:2c9a1a3a... \
+  --restart=Never --command -- sleep 180</pre>
+        <div class="callout success small" style="margin-top:10px">Un digest se puede traer aunque ningún tag lo apunte. Por eso ninguna versión se pierde de verdad.</div>
+      </div>
+    </div>
+    <div class="callout info small" style="margin-top:16px">El badge del header decía <code>v2.0.0</code> en <strong>las dos</strong> imágenes: está escrito a mano en el fuente. Una versión que no sale del build no es una versión, es un adorno.</div>
+  </div>
+
+  <!-- ══ 9 — SECCIÓN 3 ══ -->
+  <div class="slide slide-section">
+    <div class="section-num">03</div>
+    <h2>Por qué pasó: <span>tags mutables</span></h2>
+    <p>Un tag es un puntero que cualquiera puede mover. Un digest es la huella del contenido.</p>
+  </div>
+
+  <!-- ══ 10 — MECANISMO ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">Tag contra <span>digest</span></div>
+    <div class="cols">
+      <div class="card accent-yellow"><h3>El tag: un nombre que se mueve</h3>
+        <p class="small"><code>:v2</code> se sobrescribió al menos <strong>tres veces</strong> en este proyecto. Cada <code>push</code> con el mismo tag reapunta el nombre a otros bytes.</p>
+        <table class="tbl" style="margin-top:10px"><tr><th>Digest</th><th>Dónde se vio</th></tr>
+          <tr><td><code>934cd73f</code></td><td>pod de 190 días</td></tr>
+          <tr><td><code>2c9a1a3a</code></td><td>worker01 y worker02</td></tr>
+          <tr><td><code>3b8e6824</code></td><td><code>:v2</code> hoy</td></tr>
+        </table>
+      </div>
+      <div class="card accent-red"><h3><code>IfNotPresent</code>: el multiplicador</h3>
+        <p class="small">Es el valor por omisión para cualquier tag que no sea <code>:latest</code>. Significa: <em>si el tag ya existe en el nodo, no preguntes al registro</em>.</p>
+        <div class="callout danger small" style="margin-top:10px">El pod es nuevo. La imagen es vieja. Y el evento lo dice con todas sus letras, en el log que nadie lee:</div>
+        <pre class="sm" style="margin-top:8px"><span class="cm"># pod recién creado en worker03</span>
+Pulled  Container image ":v2"
+        <span class="str">already present on machine</span>
+
+<span class="cm"># tras borrar la caché del nodo</span>
+Pulling Pulling image ":v2"
+Pulled  Successfully pulled in 2.829s</pre>
+      </div>
+    </div>
+    <div class="callout success small" style="margin-top:14px">Con <code>image: IMG@sha256:3b8e6824...</code> el problema desaparece de raíz: el digest <strong>es</strong> la identidad del contenido, así que una caché con ese digest nunca puede estar desactualizada. <code>IfNotPresent</code> deja de importar.</div>
+  </div>
+
+  <!-- ══ 11 — SECCIÓN 4 ══ -->
+  <div class="slide slide-section">
+    <div class="section-num">04</div>
+    <h2>Los puntos ciegos de <span>Argo CD</span></h2>
+    <p>Con <code>prune: true</code> y <code>selfHeal: true</code>. Los dos activos, y aun así.</p>
+  </div>
+
+  <!-- ══ 12 — BLIND SPOTS ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">Qué detecta y qué <span>no</span></div>
+    <table>
+      <tr><th>Tipo de cambio</th><th>¿Lo ve?</th><th>Por qué</th></tr>
+      <tr><td>Alguien edita un campo que <strong>está</strong> en Git<div class="muted small">réplicas, imagen, puerto</div></td><td><span class="badge green">Sí</span></td><td class="muted"><code>OutOfSync</code> y <code>selfHeal</code> lo revierte</td></tr>
+      <tr><td>Alguien <strong>borra</strong> un recurso declarado</td><td><span class="badge green">Sí</span></td><td class="muted">Falta lo declarado: se vuelve a crear</td></tr>
+      <tr><td>Alguien <strong>agrega</strong> un campo que no está en Git<div class="muted small">una anotación, un label, un sidecar</div></td><td><span class="badge red">No</span></td><td class="muted">El diff es de <strong>subconjunto</strong>: comprueba que Git se cumpla, no que no haya nada más</td></tr>
+      <tr><td>El tag mutable apunta a otro digest</td><td><span class="badge red">No</span></td><td class="muted">El texto del manifiesto no cambió</td></tr>
+    </table>
+    <div class="cols" style="margin-top:16px">
+      <div class="card accent-purple"><h3>La demostración</h3>
+        <pre class="sm">$ kubectl -n demo rollout restart deploy/page-demo
+$ kubectl -n demo get deploy page-demo \
+    -o jsonpath='{.spec.template.metadata.annotations}'
+{"kubectl.kubernetes.io/restartedAt":"2026-11-27T00:06:18"}
+
+$ argocd app history page-demo
+1   2026-05-19 18:05:52   main (f21fca2)</pre>
+        <p class="small muted">La anotación sigue ahí. La última sincronización fue en mayo. <code>selfHeal</code> nunca se disparó.</p>
+      </div>
+      <div class="card accent-green"><h3>La lectura correcta</h3>
+        <p class="small">GitOps garantiza que <strong>lo que está en Git se cumple</strong>. No garantiza que nadie haya añadido nada más, ni que los bytes detrás de un tag sigan siendo los mismos.</p>
+        <div class="callout info small" style="margin-top:10px">El semáforo verde de Argo CD responde una pregunta precisa. Conviene saber cuál es.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ 13 — SECCIÓN 5 ══ -->
+  <div class="slide slide-section">
+    <div class="section-num">05</div>
+    <h2>El eslabón <span>que falta</span></h2>
+    <p>Tekton y Argo CD llevaban seis meses corriendo en el mismo cluster sin tocarse nunca.</p>
+  </div>
+
+  <!-- ══ 14 — LA CADENA ROTA ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">Dos sistemas que no se <span>hablan</span></div>
+    <div class="cols">
+      <div class="card accent-red"><h3>La evidencia, en dos archivos</h3>
+        <pre class="sm"><span class="cm"># tekton/04-pipeline.yaml</span>
+- name: image
+  default: <span class="str">"guerrero11dan/page-public-demo:v1"</span>
+
+<span class="cm"># k8s/deployment.yaml</span>
+  image: guerrero11dan/page-public-demo<span class="str">:v2</span></pre>
+        <div class="callout danger small" style="margin-top:10px">El pipeline publica <code>:v1</code>. La app despliega <code>:v2</code>. Construir no tiene ningún efecto sobre lo que corre.</div>
+      </div>
+      <div class="card accent-yellow"><h3>La consecuencia incómoda</h3>
+        <p class="small">En el historial de PipelineRuns solo hay un run exitoso, y produjo <code>:v1</code>. Entonces las tres imágenes <code>:v2</code> que llegaron a Docker Hub <strong>no las construyó Tekton</strong>.</p>
+        <div class="callout warn small" style="margin-top:10px">Se subieron a mano. Eso explica los tres digests, y explica por qué nadie podía decir qué build estaba corriendo: no quedó registro de ninguno.</div>
+        <p class="small muted" style="margin-top:10px">Un pipeline que nadie usa no es automatización, es decoración.</p>
+      </div>
+    </div>
+    <div class="callout info small" style="margin-top:14px">Nota de vocabulario: el comentario del manifiesto dice <code># ArgoCD detecta cambios aquí</code>. Es verdad a medias y por eso engaña. Argo CD detecta cambios en <strong>el texto de esa línea</strong>, no en la imagen a la que apunta.</div>
+  </div>
+
+  <!-- ══ 15 — SECCIÓN 6 ══ -->
+  <div class="slide slide-section">
+    <div class="section-num">06</div>
+    <h2>Cerrar la <span>cadena</span></h2>
+    <p>Quién escribe, quién lee, y por qué el digest tiene que pasar por Git.</p>
+  </div>
+
+  <!-- ══ 16 — EL PATRÓN ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">CI escribe, CD <span>lee</span></div>
+    <div class="cols c3">
+      <div class="card accent-purple"><h3>1 · El build publica el digest</h3>
+        <p class="small">Kaniko ya lo calcula al terminar. Se captura como <code>result</code> del Task en lugar de tirarlo al log.</p>
+        <pre class="sm">results:
+  - name: IMAGE_DIGEST
+args:
+  - --digest-file=/tekton/results/IMAGE_DIGEST</pre>
+      </div>
+      <div class="card accent-blue"><h3>2 · Un Task escribe el manifiesto</h3>
+        <p class="small">Tercer Task tras <code>build-push</code>: clona el repo, cambia la línea del <code>image</code> y hace commit.</p>
+        <pre class="sm">yq -i '.spec.template.spec.containers[0]
+  .image = strenv(IMG_DIGEST)' k8s/deployment.yaml
+git commit -am "deploy: nuevo digest"
+git push</pre>
+        <div class="callout warn small" style="margin-top:10px">Necesita un token de Git con permiso de escritura, en un Secret aparte del de Docker Hub.</div>
+      </div>
+      <div class="card accent-green"><h3>3 · Argo CD sincroniza ese commit</h3>
+        <p class="small">No cambia nada de su configuración: ya mira <code>main</code> con <code>selfHeal</code>. Simplemente ahora hay un commit que sincronizar por cada build.</p>
+        <div class="callout success small" style="margin-top:10px">Y <code>argocd app history</code> se vuelve el registro de despliegues que hoy no existe.</div>
+      </div>
+    </div>
+    <div class="cols" style="margin-top:16px">
+      <div class="card accent-yellow"><h3>Lo que se gana</h3>
+        <ul class="step-list">
+          <li><span class="step-num">1</span><div><strong>Reproducible</strong>: el commit dice exactamente qué bytes corren.</div></li>
+          <li><span class="step-num">2</span><div><strong>Auditable</strong>: el <code>git log</code> del repo de manifiestos es la bitácora de producción.</div></li>
+          <li><span class="step-num">3</span><div><strong>Reversible</strong>: <code>git revert</code> y Argo CD regresa la versión anterior solo.</div></li>
+        </ul>
+      </div>
+      <div class="card accent-red"><h3>Lo que cuesta</h3>
+        <p class="small">Un commit automático por build, y la disciplina de que nadie publique imágenes a mano. Es exactamente lo que faltó aquí durante seis meses.</p>
+        <div class="callout info small" style="margin-top:10px">Alternativa sin commits: Argo CD Image Updater. Resuelve el tag a digest y lo escribe él mismo. Misma idea, otro dueño del cambio.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ 17 — SECCIÓN 7 ══ -->
+  <div class="slide slide-section">
+    <div class="section-num">07</div>
+    <h2>Arreglar el <span>repo</span></h2>
+    <p>Siete archivos, en el orden que no rompe nada mientras se arregla.</p>
+  </div>
+
+  <!-- ══ 18 — ARCHIVOS ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">Qué se corrige y <span>por qué</span></div>
+    <table>
+      <tr><th>#</th><th>Archivo</th><th>Cambio</th><th>Riesgo si no</th></tr>
+      <tr><td><span class="badge red">1</span></td><td><code>tekton/01-secret-docker.yaml</code></td><td>Renombrar a <code>.example</code></td><td class="muted">Un <code>apply -f tekton/</code> sobrescribe el Secret real con el placeholder y rompe el push</td></tr>
+      <tr><td><span class="badge green">2</span></td><td><code>k8s/deployment.yaml</code></td><td><code>:v2</code> por <code>@sha256:3b8e6824…</code></td><td class="muted">Réplicas con imágenes distintas, sin aviso</td></tr>
+      <tr><td><span class="badge green">3</span></td><td><code>app/index.html</code></td><td>Doble espacio en el <code>title</code></td><td class="muted">Cosmético</td></tr>
+      <tr><td><span class="badge purple">4</span></td><td><code>tekton/02-task-git-clone.yaml</code></td><td><code>v1beta1</code> a <code>v1</code></td><td class="muted">API en vía de salida en Pipelines v1.6</td></tr>
+      <tr><td><span class="badge purple">5</span></td><td><code>tekton/03-task-build-push.yaml</code></td><td><code>v1beta1</code> a <code>v1</code> y <code>results</code></td><td class="muted">Sin el result, el digest se queda en el log</td></tr>
+      <tr><td><span class="badge purple">6</span></td><td><code>tekton/04-pipeline.yaml</code></td><td><code>v1beta1</code> a <code>v1</code>, default del param</td><td class="muted">El pipeline sigue apuntando a <code>:v1</code></td></tr>
+      <tr><td><span class="badge purple">7</span></td><td><code>tekton/05-pipelinerun-v*.yaml</code></td><td><code>v1beta1</code> a <code>v1</code></td><td class="muted">Coherencia con los Tasks</td></tr>
+    </table>
+    <div class="callout success small" style="margin-top:14px">En estos manifiestos la migración a <code>tekton.dev/v1</code> es <strong>solo la línea del <code>apiVersion</code></strong>: no usan <code>serviceAccountName</code> ni <code>timeout</code> en la raíz, que son los dos campos que cambiaron de lugar. Buen momento para explicar por qué una conversión de API puede ser trivial o no.</div>
+  </div>
+
+  <!-- ══ 19 — GIT ══ -->
+  <div class="slide slide-content">
+    <div class="slide-header">El flujo de <span>Git</span></div>
+    <div class="cols">
+      <div class="card accent-blue"><h3>Rama, commits temáticos, push</h3>
+        <pre class="sm">cd page-public-demo
+git switch -c fix/digest-inmutable
+
+<span class="cm"># un commit por idea, no uno gigante</span>
+git mv tekton/01-secret-docker.yaml \
+       tekton/01-secret-docker.yaml.example
+git commit -m "tekton: secret de ejemplo, no aplicable"
+
+git add k8s/deployment.yaml
+git commit -m "k8s: fijar imagen por digest"
+
+git add tekton/
+git commit -m "tekton: migrar a tekton.dev/v1"
+
+git push -u origin fix/digest-inmutable</pre>
+      </div>
+      <div class="card accent-yellow"><h3>Por qué importa el orden aquí</h3>
+        <p class="small">Este repo no es uno cualquiera: <strong>Argo CD lo está mirando</strong>, con <code>selfHeal</code> y <code>prune</code> activos sobre la carpeta <code>k8s/</code>.</p>
+        <ul class="step-list">
+          <li><span class="step-num">1</span><div>Un push a <code>main</code> se despliega <strong>solo</strong>, en menos de 3 minutos. No hay botón de confirmar.</div></li>
+          <li><span class="step-num">2</span><div>Por eso el trabajo va en rama, y <code>main</code> se mueve cuando el cambio ya está revisado.</div></li>
+          <li><span class="step-num">3</span><div>Los archivos de <code>tekton/</code> y <code>argocd/</code> no los mira Argo CD: esos sí se aplican a mano con <code>kubectl</code>.</div></li>
+        </ul>
+        <div class="callout danger small" style="margin-top:10px">Nunca <code>kubectl edit</code> sobre algo que vive en <code>k8s/</code>: o lo revierte <code>selfHeal</code>, o peor, queda como desviación invisible de las que vimos en la parte 04.</div>
+      </div>
+    </div>
+    <div class="callout info small" style="margin-top:14px">Verificación después del merge a <code>main</code>: <code>argocd app get page-demo --refresh</code> debe mostrar el nuevo commit, y los tres <code>imageID</code> deben coincidir. Sin eso, el cambio no está probado.</div>
+  </div>
+
+<!-- ═══ EJERCICIOS 2.5H — INICIO ═══ -->
+<div class="slide slide-content plan-25">
+  <div class="slide-header">Práctica guiada · <span>2.5 horas</span></div>
+  <table>
+    <tr><th>Min</th><th>Bloque</th><th>Qué se corre</th></tr>
+    <tr><td><span class="badge purple">15</span></td><td><strong>Las cuatro capas</strong><div class="muted small">Sin teclado</div></td>
+      <td class="muted">Existe, admite, resuelve, ejecuta. Por qué <code>Running</code> no prueba nada</td></tr>
+    <tr><td><span class="badge purple">20</span></td><td><strong>Validar el cluster</strong></td>
+      <td><code>get pods -n argocd</code> · <code>api-resources</code> · <code>get validatingwebhookconfigurations | grep tekton</code> · <code>get storageclass</code></td></tr>
+    <tr><td><span class="badge purple">15</span></td><td><strong>El smoke test</strong></td>
+      <td>El <code>TaskRun</code> mínimo · <code>tkn taskrun logs --last -f</code></td></tr>
+    <tr><td><span class="badge red">25</span></td><td><strong>Cazar el drift</strong></td>
+      <td><code>imageID</code> de los tres pods · el <code>md5sum</code> del <code>index.html</code> · el <code>diff</code> de los dos builds</td></tr>
+    <tr><td><span class="badge yellow">10</span></td><td><strong>Descanso</strong></td><td class="muted">Dejar la app recibiendo tráfico</td></tr>
+    <tr><td><span class="badge yellow">20</span></td><td><strong>Reproducir el punto ciego</strong></td>
+      <td><code>rollout restart</code> · leer la anotación · <code>argocd app get --refresh</code> y ver <code>Synced</code> igual</td></tr>
+    <tr><td><span class="badge green">25</span></td><td><strong>Fijar el digest</strong></td>
+      <td>Rama, editar <code>k8s/deployment.yaml</code>, commit, push, merge · ver a Argo CD desplegar solo</td></tr>
+    <tr><td><span class="badge green">20</span></td><td><strong>Ejercicios con cambio y cierre</strong><div class="muted small">La siguiente diapositiva</div></td>
+      <td class="muted">Romper cada eslabón a propósito y explicar el síntoma</td></tr>
+  </table>
+  <div class="callout warn small" style="margin-top:12px">Antes de empezar: el cluster debe tener una sola <code>StorageClass</code> marcada <code>default</code>. Con dos, los <code>workspaces</code> de Tekton toman la que el admission controller decida y la clase se vuelve impredecible a media práctica.</div>
+</div>
+
+<div class="slide slide-content ej-25">
+  <div class="slide-header">Ejercicios con un cambio · <span>predice, aplica, explica</span></div>
+  <p class="muted small" style="margin-bottom:10px">Regla: escribe tu predicción <strong>antes</strong> de aplicar. En esta clase casi todos los síntomas son silencios, no errores, así que la explicación vale más que el resultado.</p>
+  <div class="cols c3">
+    <div class="card accent-red"><h3>1 · Cámbiale el nombre al workspace</h3>
+      <pre class="sm"><span class="cm"># en tu PipelineRun</span>
+workspaces:
+  - name: <span class="str">shared-datos</span>
+kubectl apply -f mi-run.yaml
+tkn pipelinerun list -n tekton-pipelines</pre>
+      <div class="callout warn small">❓ ¿En qué momento falla: al aplicar, al crear el Pod, o al correr el step? ¿Quién lo rechaza y cómo lo sabes?</div>
+    </div>
+    <div class="card accent-purple"><h3>2 · Agrega un label a mano</h3>
+      <pre class="sm">kubectl -n demo label deploy page-demo \
+  dueño=yo
+argocd app get page-demo --refresh</pre>
+      <div class="callout warn small">❓ Predice el <code>Sync Status</code>. Luego cambia <code>replicas</code> a 5 y vuelve a mirar. ¿Por qué un caso sí y el otro no, si <code>selfHeal</code> está en <code>true</code> para los dos?</div>
+    </div>
+    <div class="card accent-blue"><h3>3 · Repite el push sobre el mismo tag</h3>
+      <pre class="sm"><span class="cm"># edita app/index.html y relanza</span>
+kubectl apply -f tekton/05-pipelinerun-v2.yaml
+kubectl -n demo get pods \
+  -o custom-columns=N:.spec.nodeName,I:.status.containerStatuses[0].imageID</pre>
+      <div class="callout warn small">❓ ¿Cambió algo en los pods? ¿Y si borras uno? Explica qué nodo sirve qué bytes y por qué Argo CD sigue en verde.</div>
+    </div>
+  </div>
+  <div class="cols" style="margin-top:16px">
+    <div class="card accent-green"><h3>4 · Fija el digest y rompe el tag a propósito</h3>
+      <pre class="sm"><span class="cm"># con el digest ya en k8s/deployment.yaml y mergeado</span>
+<span class="cm"># sube otra imagen cualquiera al tag :v2</span>
+kubectl -n demo rollout restart deploy/page-demo
+kubectl -n demo exec deploy/page-demo -- md5sum /usr/share/nginx/html/index.html</pre>
+      <div class="callout success small">❓ El tag cambió y el manifiesto no. ¿Qué sirven los pods ahora? Esta es la prueba de que el digest resolvió el problema, no lo escondió.</div>
+    </div>
+    <div class="card accent-yellow"><h3>5 · Borra el Deployment completo</h3>
+      <pre class="sm">kubectl -n demo delete deploy page-demo
+<span class="cm"># cuenta los segundos</span>
+kubectl -n demo get pods -w</pre>
+      <div class="callout warn small">❓ ¿Vuelve? ¿Quién lo trae de vuelta y en cuánto tiempo? Ahora borra el <code>Namespace demo</code> y explica por qué ese caso tarda distinto. Conecta con <code>CreateNamespace=true</code> del <code>application.yaml</code>.</div>
+    </div>
+  </div>
+</div>
+<!-- ═══ EJERCICIOS 2.5H — FIN ═══ -->
+
+<div class="slide slide-close" style="background: radial-gradient(ellipse at 50% 40%, #0e2a1a 0%, var(--bg) 70%);">
+    <div class="close-icon">🔗</div>
+    <h2>La cadena, <span>cerrada</span></h2>
+    <p class="subtitle">Seis clases: el cluster se monta, se mide, se despliega solo, se traza, se cierra por red, y ahora lo que corre está firmado por un digest que vino de un build registrado en Git.</p>
+    <div class="cols" style="margin-top:26px;max-width:860px">
+      <div class="card accent-purple"><h3>Lo que quedó corriendo</h3>
+        <p class="small">Argo CD en <code>:30443</code>, Tekton Dashboard en <code>:30931</code>, Triggers con sus cinco interceptors y la app en <code>:31080</code> con un solo digest en los tres nodos.</p>
+      </div>
+      <div class="card accent-green"><h3>Para el proyecto final</h3>
+        <p class="small">Tu app construida por Tekton, publicada por digest, desplegada por Argo CD desde un commit, con métricas, logs, trazas y la red cerrada.</p>
+      </div>
+    </div>
+    <p class="small" style="margin-top:22px"><span class="kbd">←</span> <span class="kbd">→</span> navegar · <span class="kbd">Home</span> inicio · <span class="kbd">End</span> final</p>
+  </div>
+
+</div><!-- /deck -->
+
+<nav class="nav">
+  <button onclick="prev()">← Prev</button>
+  <span id="counter">1 / 19</span>
+  <button onclick="next()">Next →</button>
+  <a class="navlink" href="index.html" title="Índice del bootcamp">🏠 Inicio</a>
+  <a class="navlink" href="evaluacion/examen-modulo1.html" target="_blank" rel="noopener" title="Examen práctico del Módulo 1">📝 Examen</a>
+  <a class="navlink alt" href="evaluacion/resultados.html" target="_blank" rel="noopener" title="Resultados del examen del Módulo 1">📊 Resultados</a>
+  <span style="margin-left:8px; font-size:11px; opacity:.5">← → o espace</span>
+</nav>
+
+<script>
+  const slides = document.querySelectorAll('.slide');
+  let cur = 0;
+
+  function show(n) {
+    slides[cur].classList.remove('active');
+    cur = Math.max(0, Math.min(n, slides.length - 1));
+    slides[cur].classList.add('active');
+    document.getElementById('counter').textContent = (cur + 1) + ' / ' + slides.length;
+    document.getElementById('progress').style.width = ((cur + 1) / slides.length * 100) + '%';
+  }
+
+  function next() { show(cur + 1); }
+  function prev() { show(cur - 1); }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'ArrowDown') { e.preventDefault(); next(); }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); prev(); }
+    if (e.key === 'Home') show(0);
+    if (e.key === 'End') show(slides.length - 1);
+  });
+
+  // Touch swipe
+  let tx = 0;
+  document.addEventListener('touchstart', e => { tx = e.touches[0].clientX; });
+  document.addEventListener('touchend', e => {
+    const dx = e.changedTouches[0].clientX - tx;
+    if (Math.abs(dx) > 50) dx < 0 ? next() : prev();
+  });
+
+  show(0);
+</script>
+</body>
+</html>

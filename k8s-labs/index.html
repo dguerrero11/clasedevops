@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bootcamp Kubernetes · DevOps 2026</title>
+<style>
+:root { --bg:#0d1117; --surface:#161b22; --border:#30363d; --accent:#238636; --accent2:#1f6feb;
+  --accent3:#a371f7; --text:#e6edf3; --muted:#8b949e; --yellow:#d29922; --red:#da3633; --cyan:#39c5cf; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { background:var(--bg); color:var(--text); font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+  line-height:1.6; }
+.barra-top { height:3px; background:linear-gradient(90deg,var(--accent2),var(--accent3)); }
+.wrap { max-width:1120px; margin:0 auto; padding:44px 24px 80px; display:flex; flex-direction:column; gap:38px; }
+.eyebrow { font-size:12px; letter-spacing:.12em; text-transform:uppercase; color:var(--accent2); font-weight:600; }
+h1 { font-size:clamp(28px,4.6vw,46px); font-weight:800; line-height:1.12; }
+h1 span { color:var(--accent2); }
+h2 { font-size:20px; font-weight:700; }
+h2 span { color:var(--accent2); }
+h3 { font-size:17px; font-weight:700; }
+.lede { color:var(--muted); max-width:72ch; margin-top:12px; font-size:16px; }
+.muted { color:var(--muted); } .small { font-size:13px; }
+code { font-family:'JetBrains Mono',Consolas,monospace; font-size:.86em; background:#0b0f14;
+  border:1px solid var(--border); border-radius:4px; padding:1px 5px; }
+
+.acciones { display:flex; flex-wrap:wrap; gap:12px; }
+a.boton { display:inline-flex; align-items:center; gap:9px; background:var(--surface); border:1px solid var(--border);
+  color:var(--text); border-radius:9px; padding:13px 20px; text-decoration:none; font-size:15px; font-weight:600;
+  transition:background .18s, border-color .18s, transform .18s; }
+a.boton:hover { background:var(--accent2); border-color:var(--accent2); transform:translateY(-1px); }
+a.boton.verde:hover { background:var(--accent); border-color:var(--accent); }
+a.boton.chico { padding:8px 14px; font-size:13.5px; font-weight:600; border-radius:7px; }
+a.boton.fantasma { background:transparent; }
+a.boton[aria-disabled="true"] { opacity:.45; pointer-events:none; }
+
+.clases { display:flex; flex-direction:column; gap:18px; }
+.clase { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:22px 24px;
+  display:grid; grid-template-columns:62px 1fr; gap:20px; }
+.clase .num { font-size:30px; font-weight:800; line-height:1; color:var(--muted);
+  border-right:1px solid var(--border); padding-right:18px; padding-top:4px; }
+.clase.c-blue .num { color:var(--accent2); } .clase.c-purple .num { color:var(--accent3); }
+.clase.c-green .num { color:var(--accent); } .clase.c-yellow .num { color:var(--yellow); }
+.clase.c-cyan .num { color:var(--cyan); } .clase.c-red .num { color:var(--red); }
+.clase .cab { display:flex; flex-wrap:wrap; align-items:baseline; gap:10px 14px; justify-content:space-between; }
+.estado { font-size:11.5px; font-weight:700; letter-spacing:.06em; text-transform:uppercase;
+  border-radius:999px; padding:3px 11px; white-space:nowrap; }
+.estado.lista { background:rgba(35,134,54,.15); color:var(--accent); border:1px solid rgba(35,134,54,.4); }
+.estado.prep { background:rgba(210,153,34,.15); color:var(--yellow); border:1px solid rgba(210,153,34,.4); }
+.clase .sub { color:var(--muted); margin-top:6px; max-width:76ch; }
+.meta { display:flex; flex-wrap:wrap; gap:8px 18px; margin-top:12px; font-size:12.5px; color:var(--muted); }
+.meta b { color:var(--text); font-weight:600; }
+.clase .acciones { margin-top:16px; }
+details.labs { margin-top:16px; border-top:1px solid var(--border); padding-top:14px; }
+details.labs summary { cursor:pointer; font-size:13.5px; color:var(--muted); font-weight:600; }
+details.labs summary:hover { color:var(--text); }
+.lab { display:grid; grid-template-columns:minmax(170px,230px) 1fr; gap:14px; padding:10px 0;
+  border-bottom:1px solid var(--border); align-items:baseline; }
+.lab:last-child { border-bottom:0; }
+.lab .ln a { color:var(--text); text-decoration:none; font-weight:600; font-size:14px; }
+.lab .ln a:hover { color:var(--accent2); text-decoration:underline; }
+.lab .ln div { color:var(--muted); font-size:12px; }
+.chips { display:flex; flex-wrap:wrap; gap:6px; }
+.chips a { font-family:'JetBrains Mono',Consolas,monospace; font-size:11.5px; color:var(--muted);
+  background:#0b0f14; border:1px solid var(--border); border-radius:5px; padding:2px 8px; text-decoration:none; }
+.chips a:hover { color:var(--text); border-color:var(--accent2); }
+
+.rejilla { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:14px; }
+.tarjeta { background:var(--surface); border:1px solid var(--border); border-radius:11px; padding:16px 18px; }
+.tarjeta a { color:var(--text); text-decoration:none; font-weight:600; }
+.tarjeta a:hover { color:var(--accent2); }
+.tarjeta p { color:var(--muted); font-size:13px; margin-top:4px; }
+.ref { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:12px; }
+.ref .r { background:#0b0f14; border:1px solid var(--border); border-radius:9px; padding:12px 14px; }
+.ref .r b { display:block; font-size:13px; }
+.ref .r code { background:transparent; border:0; padding:0; color:var(--cyan); font-size:14px; }
+.ref .r span { display:block; color:var(--muted); font-size:12px; margin-top:3px; }
+footer { color:var(--muted); font-size:12.5px; border-top:1px solid var(--border); padding-top:18px; }
+@media (max-width:620px) { .clase { grid-template-columns:1fr; } .clase .num { border-right:0; padding:0; } }
+</style></head><body>
+<div class="barra-top"></div>
+<div class="wrap">
+<header>
+<div class="eyebrow">DevOps 2026 · Temas Selectos de Ingeniería en Computación 2 · FI UNAM</div>
+<h1 style="margin-top:10px">Bootcamp <span>Kubernetes</span></h1>
+<p class="lede">Cinco clases de 2.5 horas, cada una con su presentación, sus labs y sus manifiestos. Aquí está todo el material del curso y la evaluación del módulo anterior.</p>
+</header>
+<section class="acciones">
+<a class="boton verde" href="evaluacion/examen-modulo1.html">📝 Examen · Módulo 1</a>
+<a class="boton" href="evaluacion/resultados.html">📊 Resultados del examen</a>
+<a class="boton fantasma chico" href="00-overview.md">Mapa de los labs</a>
+<a class="boton fantasma chico" href="cheatsheet.md">Cheatsheet de kubectl</a>
+</section>
+<section><h2>Las clases, <span>una por una</span></h2>
+<div class="clases" style="margin-top:16px">
+<article class="clase c-blue" id="clase1">
+<div class="num">01</div>
+<div>
+<div class="cab"><h3>Fundamentos de Kubernetes</h3><span class="estado lista">Presentación lista</span></div>
+<p class="sub">De un Namespace vacío a una aplicación completa: configuración, secretos, identidad, réplicas y exposición, pieza por pieza.</p>
+<div class="meta"><span><b>2.5 h</b> de clase</span><span><b>8</b> labs</span><span><b>19</b> manifiestos</span><span>Namespaces: <b>mi-app · bootcamp</b></span></div>
+<div class="acciones">
+<a class="boton chico" href="clase1-fundamentos-presentacion.html">▶ Abrir la presentación</a>
+<a class="boton chico fantasma" href="guia-instructor.md">Guía del instructor</a>
+<a class="boton chico fantasma" href="01-namespace/">Carpeta de manifiestos</a>
+</div>
+<details class="labs"><summary>Labs y manifiestos de esta clase (19 archivos)</summary>
+<div class="lab"><div class="ln"><a href="01-namespace/">Namespace</a><div>01-namespace</div></div>
+<div class="chips">
+<a href="01-namespace/namespace.yaml">namespace.yaml</a>
+</div></div>
+<div class="lab"><div class="ln"><a href="02-pod/">Pod</a><div>02-pod</div></div>
+<div class="chips">
+<a href="02-pod/01-pod-basico.yaml">01-pod-basico.yaml</a>
+<a href="02-pod/02-pod-multiples-contenedores.yaml">02-pod-multiples-contenedores.yaml</a>
+<a href="02-pod/03-pod-init-container.yaml">03-pod-init-container.yaml</a>
+</div></div>
+<div class="lab"><div class="ln"><a href="03-configmap/">ConfigMap</a><div>03-configmap</div></div>
+<div class="chips">
+<a href="03-configmap/01-configmap-literal.yaml">01-configmap-literal.yaml</a>
+<a href="03-configmap/02-pod-con-configmap-envvar.yaml">02-pod-con-configmap-envvar.yaml</a>
+<a href="03-configmap/03-pod-con-configmap-volumen.yaml">03-pod-con-configmap-volumen.yaml</a>
+</div></div>
+<div class="lab"><div class="ln"><a href="04-secret/">Secret</a><div>04-secret</div></div>
+<div class="chips">
+<a href="04-secret/01-secret.yaml">01-secret.yaml</a>
+<a href="04-secret/02-pod-con-secret.yaml">02-pod-con-secret.yaml</a>
+</div></div>
+<div class="lab"><div class="ln"><a href="05-serviceaccount/">ServiceAccount</a><div>05-serviceaccount</div></div>
+<div class="chips">
+<a href="05-serviceaccount/01-serviceaccount.yaml">01-serviceaccount.yaml</a>
+<a href="05-serviceaccount/02-role-rolebinding.yaml">02-role-rolebinding.yaml</a>
+<a href="05-serviceaccount/03-pod-con-serviceaccount.yaml">03-pod-con-serviceaccount.yaml</a>
+</div></div>
+<div class="lab"><div class="ln"><a href="06-deployment/">Deployment</a><div>06-deployment</div></div>
+<div class="chips">
+<a href="06-deployment/01-deployment.yaml">01-deployment.yaml</a>
+<a href="06-deployment/02-deployment-con-config.yaml">02-deployment-con-config.yaml</a>
+</div></div>
+<div class="lab"><div class="ln"><a href="07-service/">Service</a><div>07-service</div></div>
+<div class="chips">
+<a href="07-service/01-service-clusterip.yaml">01-service-clusterip.yaml</a>
+<a href="07-service/02-service-nodeport.yaml">02-service-nodeport.yaml</a>
+<a href="07-service/03-service-loadbalancer.yaml">03-service-loadbalancer.yaml</a>
+<a href="07-service/04-comunicacion-entre-servicios.yaml">04-comunicacion-entre-servicios.yaml</a>
+</div></div>
+<div class="lab"><div class="ln"><a href="08-ejercicio-integrador/">Ejercicio Integrador</a><div>08-ejercicio-integrador</div></div>
+<div class="chips">
+<a href="08-ejercicio-integrador/todo-en-uno.yaml">todo-en-uno.yaml</a>
+</div></div>
+</details>
+</div></article>
+<article class="clase c-purple" id="clase2">
+<div class="num">02</div>
+<div>
+<div class="cab"><h3>Almacenamiento persistente</h3><span class="estado lista">Presentación lista</span></div>
+<p class="sub">Dónde viven los datos cuando el Pod desaparece: volúmenes, PV y PVC, provisión dinámica con NFS CSI, StatefulSet y DaemonSet.</p>
+<div class="meta"><span><b>2.5 h</b> de clase</span><span><b>6</b> labs</span><span><b>13</b> manifiestos</span><span>Namespaces: <b>bootcamp · clase2</b></span></div>
+<div class="acciones">
+<a class="boton chico" href="clase2-almacenamiento-presentacion.html">▶ Abrir la presentación</a>
+<a class="boton chico fantasma" href="guia-instructor-clase2.md">Guía del instructor</a>
+<a class="boton chico fantasma" href="09-storage-intro/">Carpeta de manifiestos</a>
+</div>
+<details class="labs"><summary>Labs y manifiestos de esta clase (13 archivos)</summary>
+<div class="lab"><div class="ln"><a href="09-storage-intro/">Almacenamiento en Kubernetes</a><div>09-storage-intro</div></div>
+<div class="chips">
+<a href="09-storage-intro/01-emptydir-demo.yaml">01-emptydir-demo.yaml</a>
+<a href="09-storage-intro/02-hostpath-demo.yaml">02-hostpath-demo.yaml</a>
+</div></div>
+<div class="lab"><div class="ln"><a href="10-pv-pvc/">PersistentVolume y PersistentVolumeClaim</a><div>10-pv-pvc</div></div>
+<div class="chips">
+<a href="10-pv-pvc/01-pv-nfs.yaml">01-pv-nfs.yaml</a>
+<a href="10-pv-pvc/02-pvc.yaml">02-pvc.yaml</a>
+<a href="10-pv-pvc/03-pod-con-pvc.yaml">03-pod-con-pvc.yaml</a>
+<a href="10-pv-pvc/04-dos-pods-mismo-pvc.yaml">04-dos-pods-mismo-pvc.yaml</a>
+</div></div>
+<div class="lab"><div class="ln"><a href="11-storageclass-nfs-csi/">StorageClass y NFS CSI Driver</a><div>11-storageclass-nfs-csi</div></div>
+<div class="chips">
+<a href="11-storageclass-nfs-csi/00-instalar-nfs-csi.sh">00-instalar-nfs-csi.sh</a>
+<a href="11-storageclass-nfs-csi/01-storageclass-nfs.yaml">01-storageclass-nfs.yaml</a>
+<a href="11-storageclass-nfs-csi/02-pvc-dinamico.yaml">02-pvc-dinamico.yaml</a>
+<a href="11-storageclass-nfs-csi/03-pod-pvc-dinamico.yaml">03-pod-pvc-dinamico.yaml</a>
+</div></div>
+<div class="lab"><div class="ln"><a href="12-statefulset/">StatefulSet</a><div>12-statefulset</div></div>
+<div class="chips">
+<a href="12-statefulset/01-statefulset-postgres.yaml">01-statefulset-postgres.yaml</a>
+</div></div>
+<div class="lab"><div class="ln"><a href="13-daemonset/">DaemonSet</a><div>13-daemonset</div></div>
+<div class="chips">
+<a href="13-daemonset/01-daemonset-log-agent.yaml">01-daemonset-log-agent.yaml</a>
+</div></div>
+<div class="lab"><div class="ln"><a href="14-ejercicio-integrador-clase2/">Ejercicio Integrador Clase 2</a><div>14-ejercicio-integrador-clase2</div></div>
+<div class="chips">
+<a href="14-ejercicio-integrador-clase2/app-con-storage.yaml">app-con-storage.yaml</a>
+</div></div>
+</details>
+</div></article>
+<article class="clase c-green" id="clase3">
+<div class="num">03</div>
+<div>
+<div class="cab"><h3>Observabilidad completa</h3><span class="estado lista">Presentación lista</span></div>
+<p class="sub">Métricas, logs y trazas instalados en el orden correcto: node-exporter, kube-state-metrics, Prometheus, Loki, Promtail, Tempo y Grafana.</p>
+<div class="meta"><span><b>2.5 h</b> de clase</span><span><b>1</b> labs</span><span><b>25</b> manifiestos</span><span>Namespaces: <b>monitoring</b></span></div>
+<div class="acciones">
+<a class="boton chico" href="clase3-monitoring-presentacion.html">▶ Abrir la presentación</a>
+<a class="boton chico fantasma" href="guia-instructor-clase3.md">Guía del instructor</a>
+<a class="boton chico fantasma" href="monitoring/">Carpeta de manifiestos</a>
+</div>
+<details class="labs"><summary>Labs y manifiestos de esta clase (25 archivos)</summary>
+<div class="lab"><div class="ln"><a href="monitoring/">Prometheus &amp; Grafana: Monitoreo del Cluster</a><div>monitoring</div></div>
+<div class="chips">
+<a href="monitoring/grafana-dashboards-argocd-tekton.yaml">grafana-dashboards-argocd-tekton.yaml</a>
+<a href="monitoring/grafana-datasources-provisioning.yaml">grafana-datasources-provisioning.yaml</a>
+<a href="monitoring/grafana-deployment.yaml">grafana-deployment.yaml</a>
+<a href="monitoring/grafana-pvc.yaml">grafana-pvc.yaml</a>
+<a href="monitoring/grafana-service.yaml">grafana-service.yaml</a>
+<a href="monitoring/kube-state-metrics-deployment.yaml">kube-state-metrics-deployment.yaml</a>
+<a href="monitoring/kube-state-metrics-rbac.yaml">kube-state-metrics-rbac.yaml</a>
+<a href="monitoring/kube-state-metrics-service.yaml">kube-state-metrics-service.yaml</a>
+<a href="monitoring/loki/loki-configmap.yaml">loki-configmap.yaml</a>
+<a href="monitoring/loki/loki-deployment.yaml">loki-deployment.yaml</a>
+<a href="monitoring/loki/loki-pvc.yaml">loki-pvc.yaml</a>
+<a href="monitoring/loki/loki-service.yaml">loki-service.yaml</a>
+<a href="monitoring/namespace.yaml">namespace.yaml</a>
+<a href="monitoring/node-exporter-daemonset.yaml">node-exporter-daemonset.yaml</a>
+<a href="monitoring/prometheus-configmap.yaml">prometheus-configmap.yaml</a>
+<a href="monitoring/prometheus-deployment.yaml">prometheus-deployment.yaml</a>
+<a href="monitoring/prometheus-pvc.yaml">prometheus-pvc.yaml</a>
+<a href="monitoring/prometheus-service.yaml">prometheus-service.yaml</a>
+<a href="monitoring/promtail/promtail-configmap.yaml">promtail-configmap.yaml</a>
+<a href="monitoring/promtail/promtail-daemonset.yaml">promtail-daemonset.yaml</a>
+<a href="monitoring/promtail/promtail-rbac.yaml">promtail-rbac.yaml</a>
+<a href="monitoring/tempo/tempo-configmap.yaml">tempo-configmap.yaml</a>
+<a href="monitoring/tempo/tempo-deployment.yaml">tempo-deployment.yaml</a>
+<a href="monitoring/tempo/tempo-pvc.yaml">tempo-pvc.yaml</a>
+<a href="monitoring/tempo/tempo-service.yaml">tempo-service.yaml</a>
+</div></div>
+</details>
+</div></article>
+<article class="clase c-yellow" id="clase4">
+<div class="num">04</div>
+<div>
+<div class="cab"><h3>GitOps CI/CD con Tekton y ArgoCD</h3><span class="estado lista">Presentación lista</span></div>
+<p class="sub">Un solo git push lleva el código a producción: Tekton construye con Kaniko, ArgoCD reconcilia el cluster contra Git.</p>
+<div class="meta"><span><b>2.5 h</b> de clase</span><span><b>1</b> labs</span><span><b>5</b> manifiestos</span><span>Namespaces: <b>tekton-pipelines · argocd · demo</b></span></div>
+<div class="acciones">
+<a class="boton chico" href="clase4-gitops-presentacion.html">▶ Abrir la presentación</a>
+<a class="boton chico fantasma" href="tekton-argocd/">Carpeta de manifiestos</a>
+</div>
+<details class="labs"><summary>Labs y manifiestos de esta clase (5 archivos)</summary>
+<div class="lab"><div class="ln"><a href="tekton-argocd/">Tekton + ArgoCD: GitOps CI/CD</a><div>tekton-argocd</div></div>
+<div class="chips">
+<a href="tekton-argocd/argocd-application.yaml">argocd-application.yaml</a>
+<a href="tekton-argocd/pipeline-build-deploy.yaml">pipeline-build-deploy.yaml</a>
+<a href="tekton-argocd/pipelinerun-demo.yaml">pipelinerun-demo.yaml</a>
+<a href="tekton-argocd/task-build-push.yaml">task-build-push.yaml</a>
+<a href="tekton-argocd/task-git-clone.yaml">task-git-clone.yaml</a>
+</div></div>
+</details>
+</div></article>
+<article class="clase c-cyan" id="clase5">
+<div class="num">05</div>
+<div>
+<div class="cab"><h3>Trazas distribuidas y seguridad de red</h3><span class="estado lista">Presentación lista</span></div>
+<p class="sub">Jaeger para seguir una petición entre servicios y NetworkPolicy para cerrar el tráfico que nadie debería poder hacer.</p>
+<div class="meta"><span><b>2.5 h</b> de clase</span><span><b>1</b> labs</span><span><b>11</b> manifiestos</span><span>Namespaces: <b>demo · observability</b></span></div>
+<div class="acciones">
+<a class="boton chico" href="clase5-tracing-network-presentacion.html">▶ Abrir la presentación</a>
+<a class="boton chico fantasma" href="tracing-network/">Carpeta de manifiestos</a>
+</div>
+<details class="labs"><summary>Labs y manifiestos de esta clase (11 archivos)</summary>
+<div class="lab"><div class="ln"><a href="tracing-network/">Distributed Tracing + NetworkPolicy</a><div>tracing-network</div></div>
+<div class="chips">
+<a href="tracing-network/jaeger-deployment.yaml">jaeger-deployment.yaml</a>
+<a href="tracing-network/jaeger-service.yaml">jaeger-service.yaml</a>
+<a href="tracing-network/networkpolicy-allow-backend-to-db.yaml">networkpolicy-allow-backend-to-db.yaml</a>
+<a href="tracing-network/networkpolicy-allow-dns.yaml">networkpolicy-allow-dns.yaml</a>
+<a href="tracing-network/networkpolicy-allow-frontend-to-backend.yaml">networkpolicy-allow-frontend-to-backend.yaml</a>
+<a href="tracing-network/networkpolicy-allow-prometheus.yaml">networkpolicy-allow-prometheus.yaml</a>
+<a href="tracing-network/networkpolicy-default-deny.yaml">networkpolicy-default-deny.yaml</a>
+<a href="tracing-network/tempo-configmap.yaml">tempo-configmap.yaml</a>
+<a href="tracing-network/tempo-deployment.yaml">tempo-deployment.yaml</a>
+<a href="tracing-network/tempo-pvc.yaml">tempo-pvc.yaml</a>
+<a href="tracing-network/tempo-service.yaml">tempo-service.yaml</a>
+</div></div>
+</details>
+</div></article>
+<article class="clase c-red" id="clase6">
+<div class="num">06</div>
+<div>
+<div class="cab"><h3>La cadena que no estaba conectada</h3><span class="estado lista">Presentación lista</span></div>
+<p class="sub">Por qué un tag mutable rompe GitOps en silencio: tres réplicas con dos imágenes, los puntos ciegos de selfHeal y cómo cerrar el paso de Tekton a Argo CD con digests.</p>
+<div class="meta"><span><b>2.5 h</b> de clase</span><span><b>0</b> labs</span><span><b>0</b> manifiestos</span><span>Namespaces: <b>demo · tekton-pipelines · argocd</b></span></div>
+<div class="acciones">
+<a class="boton chico" href="clase6-cadena-cicd-presentacion.html">▶ Abrir la presentación</a>
+</div>
+</div></article>
+</div></section>
+<section><h2>Material de <span>apoyo</span></h2><div class="rejilla" style="margin-top:14px">
+<div class="tarjeta"><a href="00-overview.md">Mapa de los labs</a><p>Tabla de los 14 labs con sus conceptos y namespaces</p></div>
+<div class="tarjeta"><a href="cheatsheet.md">Cheatsheet de kubectl</a><p>Los comandos que más se usan en clase</p></div>
+<div class="tarjeta"><a href="limpieza-total.sh">Limpieza total</a><p>Deja el cluster como al inicio del bootcamp</p></div>
+<div class="tarjeta"><a href="limpieza-clase2.sh">Limpieza de la clase 2</a><p>Borra sólo lo del módulo de almacenamiento</p></div>
+</div></section>
+<section><h2>Referencia del <span>cluster</span></h2><p class="muted small" style="margin:6px 0 14px">Las direcciones que se usan en todas las clases.</p><div class="ref">
+<div class="r"><b>master01</b><code>192.168.109.142</code><span>Prometheus :30900 · Grafana :30300</span></div>
+<div class="r"><b>worker</b><code>192.168.109.143</code><span>ArgoCD :30443 · app demo :31080</span></div>
+<div class="r"><b>NFS</b><code>192.168.109.141</code><span>StorageClass nfs-csi</span></div>
+</div></section>
+<footer>6 de 6 presentaciones listas · 73 manifiestos en total. Este índice se regenera con <code>herramientas/index_bootcamp.py</code>.</footer>
+</div></body></html>
